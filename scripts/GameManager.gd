@@ -20,7 +20,12 @@ var cutscene_consensual := false
 var is_transitioning := false
 var choreo_tween: Tween
 var choreo_bob := 0.0
+var choreo_thrust := 0.0
 var cutscene_choreo: Array = []
+var grab_hand_l: Node3D
+var grab_hand_r: Node3D
+var choreo_hand_l := Vector3(0.34, 1.24, 0.30) # forward, height, left
+var choreo_hand_r := Vector3(0.34, 1.24, -0.30)
 
 var enemies: Array[EnemyAI] = []
 
@@ -155,7 +160,7 @@ func _build_environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.04
 	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.16
+	env.adjustment_saturation = 1.06
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.16, 0.22, 0.32)
 	env.fog_density = 0.011
@@ -217,7 +222,6 @@ func _build_enemies() -> void:
 			"res://assets/characters/HellbullBodyMale.glb",
 			"res://assets/characters/HellbullHead.glb",
 			"res://assets/characters/HellbullHorns.glb",
-			"res://assets/characters/HellbullCloth.glb",
 		],
 		2.72,
 		[hellbull_pos],
@@ -237,6 +241,11 @@ func _build_menu_camera() -> void:
 	cutscene_camera = Camera3D.new()
 	cutscene_camera.fov = 56.0
 	add_child(cutscene_camera)
+
+	grab_hand_l = Node3D.new()
+	add_child(grab_hand_l)
+	grab_hand_r = Node3D.new()
+	add_child(grab_hand_r)
 
 	cutscene_light = OmniLight3D.new()
 	cutscene_light.light_color = Color(1.0, 0.84, 0.74)
@@ -492,14 +501,21 @@ func _start_capture_cutscene(enemy: EnemyAI, variant: int = 0) -> void:
 
 	var yaw := player.cam_yaw
 	if enemy.enemy_type == "hellbull":
-		# New choreographed scene at her spot: the two face each other and
-		# move together (see _apply_choreo_stage). No paired Catch rig reuse.
+		# Her own grab scene at her spot: she picks the player up and holds
+		# him against her body (arm IK to his hips/thighs, procedural hips,
+		# spine, head and tail, synchronized bounce/thrust). Same origin and
+		# facing so his held poses register against her torso.
 		cutscene_center = hellbull_pos
 		yaw = PI * 0.5
-		enemy.global_position = cutscene_center + Vector3(-1.15, 0, 0)
+		enemy.global_position = cutscene_center + Vector3(-0.06, 0, 0)
 		enemy.rotation = Vector3(0, PI * 0.5, 0)
-		player.global_position = cutscene_center + Vector3(1.15, 0, 0)
-		player.rotation = Vector3(0, -PI * 0.5, 0)
+		if enemy.visual_root != null:
+			enemy.visual_root.scale = Vector3(0.84, 0.88, 0.86)
+		player.global_position = cutscene_center + Vector3(0.10, 0, 0)
+		player.rotation = Vector3(0, PI * 0.5, 0)
+		grab_hand_l.global_position = cutscene_center + Vector3(0.34, 1.24, -0.30)
+		grab_hand_r.global_position = cutscene_center + Vector3(0.34, 1.24, 0.30)
+		enemy.setup_grab_ik(grab_hand_l, grab_hand_r)
 	else:
 		# Align enemy and player at the exact same UE origin & armature orientation
 		cutscene_center = Vector3(player.global_position.x, 0.0, player.global_position.z)
@@ -513,6 +529,7 @@ func _start_capture_cutscene(enemy: EnemyAI, variant: int = 0) -> void:
 		enemy.visual_root.position.y = 0.0
 	player.body_visual.position.y = 0.0
 	choreo_bob = 0.0
+	choreo_thrust = 0.0
 
 	cutscene_stages.clear()
 	cutscene_choreo.clear()
@@ -536,29 +553,36 @@ func _start_capture_cutscene(enemy: EnemyAI, variant: int = 0) -> void:
 					["Catch5", "CatchMalo5", 44.0, 0.12, 0.0, 2.25, 1.16, 0.12],
 				]
 		"hellbull":
-			# Brand-new scene built for her rig: her own Idle/IdleNear/Surprised
-			# animations + procedural sway/lean/hip/head/tail + smooth root
-			# choreography. Auto-advances; Space skips ahead.
+			# Her own scene, different from Mal0's: she grabs and lifts the
+			# player, holds him with arm IK on his hips/thighs, and drives the
+			# motion with her hips/spine/head/tail + synchronized bounce and
+			# thrust. His held poses are re-staged in a new order/combination
+			# so the contact registers against her body without clipping.
 			cutscene_stages = [
-				["Surprised", "Idle", 54.0, 0.02, 3.2, 3.60, 1.70, 0.25],
-				["IdleNear", "Idle", 52.0, 0.01, 4.5, 3.20, 1.65, 0.35],
-				["IdleNear", "Idle", 50.0, 0.02, 5.0, 2.90, 1.55, 0.35],
-				["Idle", "Idle", 52.0, 0.03, 4.8, 3.30, 1.70, 0.35],
-				["IdleNear", "Idle", 48.0, 0.01, 0.0, 2.80, 1.50, 0.40],
+				["IdleNear", "CatchMalo1", 54.0, 0.03, 3.6, 3.40, 1.62, 0.25],
+				["IdleNear", "CatchMalo3", 52.0, 0.02, 5.0, 3.00, 1.55, 0.35],
+				["Idle", "CatchMalo4", 52.0, 0.03, 5.0, 3.40, 1.65, 0.35],
+				["IdleNear", "CatchMaloMale4", 50.0, 0.02, 5.5, 2.90, 1.50, 0.35],
+				["IdleNear", "CatchMalo5", 48.0, 0.04, 0.0, 2.80, 1.45, 0.40],
 			]
-			# e_off/p_off: world offsets from her spot. e_pose/p_pose:
-			# [sway, lean, hip, head, tail, speed] for ProceduralPose.
+			# hand_l/hand_r: where her hands hold him (world offsets from her
+			# spot, x = in front of her). e_pose/p_pose: ProceduralPose params.
 			cutscene_choreo = [
-				{"e_off": Vector3(-1.15, 0, 0), "p_off": Vector3(1.15, 0, 0), "e_yaw": PI * 0.5, "p_yaw": -PI * 0.5,
-					"e_pose": [0.02, 0.0, 0.02, 0.08, 0.60, 1.0], "p_pose": [0.01, -0.02, 0.01, -0.04, 0.40, 1.0], "bob": 0.0, "spin": false},
-				{"e_off": Vector3(-0.78, 0, 0.12), "p_off": Vector3(0.78, 0, -0.08), "e_yaw": PI * 0.5, "p_yaw": -PI * 0.5,
-					"e_pose": [0.06, 0.16, 0.06, 0.12, 0.80, 1.0], "p_pose": [0.03, -0.06, 0.03, -0.06, 0.50, 1.0], "bob": 0.015, "spin": false},
-				{"e_off": Vector3(-0.46, 0, 0), "p_off": Vector3(0.46, 0, 0), "e_yaw": PI * 0.5, "p_yaw": -PI * 0.5,
-					"e_pose": [0.10, 0.10, 0.10, 0.14, 0.90, 0.85], "p_pose": [0.08, 0.06, 0.08, 0.10, 0.70, 0.85], "bob": 0.035, "spin": false},
-				{"e_off": Vector3(-0.55, 0, 0.25), "p_off": Vector3(0.55, 0, -0.25), "e_yaw": PI * 0.5, "p_yaw": -PI * 0.5,
-					"e_pose": [0.12, 0.06, 0.12, 0.10, 1.00, 1.25], "p_pose": [0.10, 0.04, 0.10, 0.08, 0.80, 1.25], "bob": 0.06, "spin": true},
-				{"e_off": Vector3(-0.40, 0, 0), "p_off": Vector3(0.40, 0, 0), "e_yaw": PI * 0.5, "p_yaw": -PI * 0.5,
-					"e_pose": [0.07, 0.12, 0.07, 0.16, 0.70, 0.70], "p_pose": [0.06, 0.08, 0.06, 0.12, 0.55, 0.70], "bob": 0.02, "spin": false},
+				{"e_off": Vector3(-0.06, 0, 0), "p_off": Vector3(0.10, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+					"hand_l": Vector3(0.34, 1.24, 0.30), "hand_r": Vector3(0.34, 1.24, -0.30),
+					"e_pose": [0.05, 0.14, 0.06, 0.14, 0.80, 1.0], "p_pose": [0.03, 0.04, 0.04, 0.08, 0.60, 1.0], "bob": 0.025, "thrust": 0.025, "spin": false},
+				{"e_off": Vector3(-0.06, 0, 0), "p_off": Vector3(0.10, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+					"hand_l": Vector3(0.44, 1.06, 0.34), "hand_r": Vector3(0.44, 1.06, -0.34),
+					"e_pose": [0.09, 0.10, 0.11, 0.16, 0.95, 1.10], "p_pose": [0.07, 0.06, 0.08, 0.10, 0.75, 1.10], "bob": 0.055, "thrust": 0.055, "spin": false},
+				{"e_off": Vector3(-0.06, 0, 0), "p_off": Vector3(0.10, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+					"hand_l": Vector3(0.36, 1.16, 0.32), "hand_r": Vector3(0.36, 1.16, -0.32),
+					"e_pose": [0.11, 0.08, 0.12, 0.12, 1.05, 1.25], "p_pose": [0.09, 0.05, 0.10, 0.09, 0.85, 1.25], "bob": 0.065, "thrust": 0.045, "spin": true},
+				{"e_off": Vector3(-0.04, 0, 0), "p_off": Vector3(0.12, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+					"hand_l": Vector3(0.38, 1.12, 0.32), "hand_r": Vector3(0.38, 1.12, -0.32),
+					"e_pose": [0.08, 0.18, 0.10, 0.20, 0.90, 0.95], "p_pose": [0.06, 0.08, 0.07, 0.12, 0.70, 0.95], "bob": 0.045, "thrust": 0.075, "spin": false},
+				{"e_off": Vector3(-0.04, 0, 0), "p_off": Vector3(0.12, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+					"hand_l": Vector3(0.36, 1.18, 0.30), "hand_r": Vector3(0.36, 1.18, -0.30),
+					"e_pose": [0.06, 0.14, 0.07, 0.18, 0.75, 0.70], "p_pose": [0.05, 0.06, 0.06, 0.12, 0.60, 0.70], "bob": 0.030, "thrust": 0.035, "spin": false},
 			]
 		"spider":
 			cutscene_stages = [
@@ -636,6 +660,11 @@ func _apply_choreo_stage(idx: int) -> void:
 		return
 	var ch: Dictionary = cutscene_choreo[idx]
 	choreo_bob = float(ch.get("bob", 0.0))
+	choreo_thrust = float(ch.get("thrust", 0.0))
+	if ch.has("hand_l"):
+		choreo_hand_l = ch["hand_l"]
+	if ch.has("hand_r"):
+		choreo_hand_r = ch["hand_r"]
 	var e_pose: Array = ch["e_pose"]
 	var p_pose: Array = ch["p_pose"]
 	cutscene_enemy.set_procedural_pose(e_pose[0], e_pose[1], e_pose[2], e_pose[3], e_pose[4], e_pose[5])
@@ -695,12 +724,16 @@ func _finish_capture_cutscene() -> void:
 	if choreo_tween != null and choreo_tween.is_valid():
 		choreo_tween.kill()
 	choreo_bob = 0.0
+	choreo_thrust = 0.0
 	if cutscene_enemy != null:
 		cutscene_enemy.reset_procedural_pose()
+		cutscene_enemy.set_grab_ik_active(false)
 		if cutscene_enemy.visual_root != null:
-			cutscene_enemy.visual_root.position.y = 0.0
+			cutscene_enemy.visual_root.position = Vector3.ZERO
+			if cutscene_enemy.enemy_type == "hellbull":
+				cutscene_enemy.visual_root.scale = Vector3(0.93, 0.99, 0.95)
 	player.reset_procedural_pose()
-	player.body_visual.position.y = 0.0
+	player.body_visual.position = Vector3.ZERO
 	await hud.fade_out(0.6, "A névoa guarda o resto para ela...")
 	game_state = "ENDED"
 	cutscene_light.visible = false
@@ -824,12 +857,23 @@ func _process(delta: float) -> void:
 			cutscene_orbit += delta * 1.4
 
 		cutscene_pulse += delta * 4.5
-		# Synchronized gentle bob for the HellBull choreography.
-		if choreo_bob > 0.0 and cutscene_enemy != null:
+		# Synchronized bounce + thrust for the HellBull grab scene.
+		if cutscene_enemy != null and cutscene_enemy.enemy_type == "hellbull":
 			var bob_y := absf(sin(cutscene_pulse * 0.85)) * choreo_bob
+			var thrust_off := sin(cutscene_pulse * 1.7) * choreo_thrust
 			if cutscene_enemy.visual_root != null:
 				cutscene_enemy.visual_root.position.y = bob_y
+				cutscene_enemy.visual_root.position.z = thrust_off
 			player.body_visual.position.y = bob_y * 0.9
+			player.body_visual.position.z = -thrust_off * 0.35
+			var eyaw := cutscene_enemy.rotation.y
+			var fwd := Vector3(sin(eyaw), 0.0, cos(eyaw))
+			var left := Vector3(cos(eyaw), 0.0, -sin(eyaw))
+			var base := cutscene_enemy.global_position
+			var want_l := base + fwd * choreo_hand_l.x + Vector3(0, choreo_hand_l.y, 0) + left * choreo_hand_l.z
+			var want_r := base + fwd * choreo_hand_r.x + Vector3(0, choreo_hand_r.y, 0) + left * choreo_hand_r.z
+			grab_hand_l.global_position = grab_hand_l.global_position.lerp(want_l, clampf(delta * 6.0, 0.0, 1.0))
+			grab_hand_r.global_position = grab_hand_r.global_position.lerp(want_r, clampf(delta * 6.0, 0.0, 1.0))
 		cutscene_shake = max(0.0, cutscene_shake - delta * 0.32)
 		var shake_off := Vector3(
 			sin(cutscene_pulse * 9.0) * cutscene_shake,

@@ -17,11 +17,12 @@ Cada uma tem seu anel brilhante no chão, seu diálogo e sua cena.
 4. Recusar encerra a conversa (dá para falar com ela de novo depois).
    Aceitar inicia a cena animada com ela, com transição de névoa.
    - A cena da Mal0 usa as animações pareadas originais (Catch1–5).
-   - A cena da HellBull é nova, feita para o modelo dela: animações
-     próprias (Surprised/IdleNear/Idle) + movimento procedural suave
-     (balanço, inclinação, quadril, cabeça e rabo) + coreografia dos
-     dois se aproximando, abraçando e girando juntos. Ela avança
-     sozinha pelos 5 estágios.
+   - A cena da HellBull é nova e só dela: ela agarra e levanta o
+     personagem, segurando com os braços (IK nas mãos, nos quadris e
+     coxas dele), com movimento procedural de quadril, coluna, cabeça
+     e rabo, balanço e impulso sincronizados, incluindo um giro com
+     ele no colo. Ela é a versão futa feminina (peitos, cintura fina,
+     quadril marcado). A cena avança sozinha pelos 5 estágios.
 5. Na cena: **Espaço** avança o estágio, **A/D** gira a câmera,
    **1–5** pula para um estágio, **E** encerra, **R** reinicia.
 

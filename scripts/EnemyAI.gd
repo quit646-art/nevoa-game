@@ -27,6 +27,14 @@ var home_position := Vector3.ZERO
 var home_yaw := 0.0
 var pose_modifier # ProceduralPose (preloaded below)
 var main_model: Node3D
+var skeleton_ref: Skeleton3D
+var breast_l: MeshInstance3D
+var breast_r: MeshInstance3D
+var nipple_l: MeshInstance3D
+var nipple_r: MeshInstance3D
+var ik_left: CCDIK3D
+var ik_right: CCDIK3D
+var breast_bounce := 0.0
 
 func setup(title: String, etype: String, model_paths: Array[String], target_height: float, pts: Array[Vector3], p_speed: float, c_speed: float, detect: float, flash_vuln: bool, glow_color: Color) -> void:
 	enemy_title = title
@@ -70,6 +78,7 @@ func setup(title: String, etype: String, model_paths: Array[String], target_heig
 
 	# Procedural pose layer (sway/lean/tail, and HellBull's female shape).
 	var skel := AssetHelper.find_skeleton(main_model)
+	skeleton_ref = skel
 	if skel != null:
 		pose_modifier = preload("res://scripts/ProceduralPose.gd").new()
 		pose_modifier.setup(skel, false)
@@ -116,12 +125,109 @@ func _play_locomotion_anim(mode: String) -> void:
 				play_anim("Close", 0.2)
 
 func set_feminine() -> void:
-	# Female HellBull: slimmer overall silhouette + bone-shape layer.
+	# Futa female HellBull: slimmer silhouette + bone-shape layer + real
+	# breast meshes (the male mesh has no vertices on the Boob bones, so
+	# bone scaling alone cannot create breasts).
 	if visual_root != null:
 		visual_root.scale = Vector3(0.93, 0.99, 0.95)
 	if pose_modifier != null:
 		pose_modifier.feminize = true
 		pose_modifier.phase = 1.3
+	_build_breasts()
+
+func _make_breast() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.165
+	sm.height = 0.33
+	sm.radial_segments = 24
+	sm.rings = 16
+	mi.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.86, 0.56, 0.48)
+	mat.roughness = 0.52
+	mi.material_override = mat
+	mi.scale = Vector3(0.95, 1.12, 1.28)
+	add_child(mi)
+	return mi
+
+func _make_nipple() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.07
+	mi.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.62, 0.30, 0.30)
+	mat.roughness = 0.45
+	mi.material_override = mat
+	mi.scale = Vector3(1.0, 1.0, 1.5)
+	add_child(mi)
+	return mi
+
+func _build_breasts() -> void:
+	if breast_l != null:
+		return
+	breast_l = _make_breast()
+	breast_r = _make_breast()
+	nipple_l = _make_nipple()
+	nipple_r = _make_nipple()
+	_update_breasts(0.0)
+
+func _bone_world_pos(bone_name: String) -> Vector3:
+	if skeleton_ref == null:
+		return global_position + Vector3(0, 1.6, 0)
+	var idx := skeleton_ref.find_bone(bone_name)
+	if idx == -1:
+		return global_position + Vector3(0, 1.6, 0)
+	return skeleton_ref.to_global(skeleton_ref.get_bone_global_pose(idx).origin)
+
+func _update_breasts(delta: float) -> void:
+	if breast_l == null:
+		return
+	breast_bounce += delta * 5.2
+	var fwd := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	var bounce := sin(breast_bounce) * 0.012
+	for pair in [[breast_l, nipple_l, "Boob_L_001"], [breast_r, nipple_r, "Boob_R_001"]]:
+		var breast: MeshInstance3D = pair[0]
+		var nipple: MeshInstance3D = pair[1]
+		var base := _bone_world_pos(pair[2])
+		# Boob bones sit inside the chest; push the mesh out to the surface.
+		var center := base + fwd * 0.17 + Vector3(0, -0.06 + bounce, 0)
+		breast.global_position = center
+		breast.rotation = Vector3(0.18, rotation.y, 0.0)
+		nipple.global_position = center + fwd * 0.20 + Vector3(0, -0.045, 0)
+		nipple.rotation = Vector3(0.18, rotation.y, 0.0)
+
+func _process(delta: float) -> void:
+	_update_breasts(delta)
+
+func setup_grab_ik(left_target: Node3D, right_target: Node3D) -> void:
+	# Arms really reach for and hold the player during her scene.
+	if skeleton_ref == null:
+		return
+	if ik_left == null:
+		ik_left = CCDIK3D.new()
+		ik_left.root_bone_name = "Humerus_L"
+		ik_left.tip_bone_name = "Hand_L"
+		ik_left.max_iterations = 12
+		ik_left.min_distance = 0.01
+		skeleton_ref.add_child(ik_left)
+		ik_right = CCDIK3D.new()
+		ik_right.root_bone_name = "Humerus_R"
+		ik_right.tip_bone_name = "Hand_R"
+		ik_right.max_iterations = 12
+		ik_right.min_distance = 0.01
+		skeleton_ref.add_child(ik_right)
+	ik_left.target_node = ik_left.get_path_to(left_target)
+	ik_right.target_node = ik_right.get_path_to(right_target)
+	set_grab_ik_active(true)
+
+func set_grab_ik_active(on: bool) -> void:
+	if ik_left != null:
+		ik_left.active = on
+	if ik_right != null:
+		ik_right.active = on
 
 func set_procedural_pose(p_sway: float, p_lean: float, p_hip: float, p_head: float, p_tail: float, p_speed: float = 1.0) -> void:
 	if pose_modifier != null:

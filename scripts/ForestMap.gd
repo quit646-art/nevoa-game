@@ -64,7 +64,7 @@ func _build_ground() -> void:
 	ntex.seamless = true
 	var g_mat := StandardMaterial3D.new()
 	g_mat.albedo_texture = ntex
-	g_mat.albedo_color = Color(0.34, 0.62, 0.30)
+	g_mat.albedo_color = Color(0.22, 0.44, 0.26)
 	g_mat.uv1_scale = Vector3(18, 18, 1)
 	g_mat.roughness = 0.95
 	g_mesh.material_override = g_mat
@@ -85,7 +85,7 @@ func _build_ground() -> void:
 	cyl.height = 0.04
 	clear.mesh = cyl
 	var c_mat := StandardMaterial3D.new()
-	c_mat.albedo_color = Color(0.38, 0.28, 0.17)
+	c_mat.albedo_color = Color(0.32, 0.24, 0.15)
 	c_mat.roughness = 0.97
 	clear.material_override = c_mat
 	clear.position = CLEARING_CENTER + Vector3(1.0, 0.02, -1.0)
@@ -323,7 +323,7 @@ func _build_hellbull_spot() -> void:
 	cyl.height = 0.04
 	dirt.mesh = cyl
 	var d_mat := StandardMaterial3D.new()
-	d_mat.albedo_color = Color(0.36, 0.26, 0.16)
+	d_mat.albedo_color = Color(0.32, 0.24, 0.15)
 	d_mat.roughness = 0.97
 	dirt.material_override = d_mat
 	dirt.position = HELLBULL_POS + Vector3(0, 0.02, 0)
@@ -331,7 +331,7 @@ func _build_hellbull_spot() -> void:
 
 	# Branch path from the main trail to her spot.
 	var path_mat := StandardMaterial3D.new()
-	path_mat.albedo_color = Color(0.38, 0.28, 0.17)
+	path_mat.albedo_color = Color(0.32, 0.24, 0.15)
 	path_mat.roughness = 0.97
 	for i in range(7):
 		var seg := MeshInstance3D.new()

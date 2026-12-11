@@ -29,7 +29,7 @@ var t_tail_sway := 0.25
 var t_speed := 1.0
 
 const TRACKED_BONES := [
-	"Pelvis", "Spine1", "Spine2", "Spine3", "Neck", "Head",
+	"Pelvis", "Belly", "Spine1", "Spine2", "Spine3", "Neck", "Head",
 	"Tail1", "Tail2", "Tail3", "Tail6", "Tail9",
 	"Boob_L", "Boob_R", "Boob_L_001", "Boob_L_002", "Boob_R_001", "Boob_R_002",
 	"Buttock_L", "Buttock_R", "Humerus_L", "Humerus_R",
@@ -69,23 +69,21 @@ func _set_scale(bone_name: String, s: Vector3) -> void:
 	skel.set_bone_pose_scale(bone_idx[bone_name], s)
 
 func _apply_feminine_shape() -> void:
-	# Female silhouette from the existing model: fuller chest/hips,
-	# slimmer arms, male bones hidden. Scales are reapplied after the
-	# animation pose each frame, so they survive every animation.
-	var breathe := 1.0 + sin(time * 1.7 + phase) * 0.02
-	_set_scale("Boob_L_001", Vector3.ONE * 1.38 * breathe)
-	_set_scale("Boob_L_002", Vector3.ONE * 1.30 * breathe)
-	_set_scale("Boob_R_001", Vector3.ONE * 1.38 * breathe)
-	_set_scale("Boob_R_002", Vector3.ONE * 1.30 * breathe)
-	_set_scale("Buttock_L", Vector3(1.28, 1.18, 1.28))
-	_set_scale("Buttock_R", Vector3(1.28, 1.18, 1.28))
-	_set_scale("Pelvis", Vector3(1.10, 1.0, 1.06))
+	# Futa female silhouette from the existing model. Note: the male body
+	# mesh has NO vertices weighted to the Boob bones, so scaling them does
+	# nothing -- the visible breasts are meshes attached in EnemyAI.
+	# Here we shape what the mesh actually responds to: slimmer waist/belly,
+	# fuller hips/butt, slimmer arms, and keep (slightly enlarge) her penis.
+	_set_scale("Belly", Vector3(0.86, 1.0, 0.86))
+	_set_scale("Spine1", Vector3(0.94, 1.0, 0.94))
+	_set_scale("Spine2", Vector3(1.04, 1.0, 1.06))
+	_set_scale("Buttock_L", Vector3(1.20, 1.12, 1.20))
+	_set_scale("Buttock_R", Vector3(1.20, 1.12, 1.20))
+	_set_scale("Pelvis", Vector3(1.12, 1.0, 1.08))
 	_set_scale("Humerus_L", Vector3(0.86, 1.0, 0.86))
 	_set_scale("Humerus_R", Vector3(0.86, 1.0, 0.86))
-	_set_scale("Balls", Vector3.ONE * 0.001)
-	_set_scale("Pen1", Vector3.ONE * 0.001)
-	_set_scale("Pen2", Vector3.ONE * 0.001)
-	_set_scale("Pen3", Vector3.ONE * 0.001)
+	_set_scale("Pen1", Vector3(1.22, 1.18, 1.22))
+	_set_scale("Balls", Vector3.ONE)
 
 func _process_modification() -> void:
 	if skel == null:
