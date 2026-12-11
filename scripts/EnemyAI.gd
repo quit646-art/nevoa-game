@@ -25,6 +25,8 @@ var active := false
 var stationary := false
 var home_position := Vector3.ZERO
 var home_yaw := 0.0
+var pose_modifier: ProceduralPose
+var main_model: Node3D
 
 func setup(title: String, etype: String, model_paths: Array[String], target_height: float, pts: Array[Vector3], p_speed: float, c_speed: float, detect: float, flash_vuln: bool, glow_color: Color) -> void:
 	enemy_title = title
@@ -49,7 +51,6 @@ func setup(title: String, etype: String, model_paths: Array[String], target_heig
 	visual_root = Node3D.new()
 	add_child(visual_root)
 
-	var main_model: Node3D
 	if etype == "mal0":
 		# Keep exact same scale (1.15) and UE origin (0,0,0) as Rat for 1:1 paired capture animations
 		main_model = AssetHelper.load_raw_glb(model_paths[0], 1.15, 0.0)
@@ -66,6 +67,12 @@ func setup(title: String, etype: String, model_paths: Array[String], target_heig
 		"Catch1", "Catch2", "Catch3", "Catch4", "PlayerCatch",
 		"CatchMale3", "CatchMale4"
 	], ["Catch5", "CatchMale1", "CatchMale2", "CatchMaleFinish"])
+
+	# Procedural pose layer (sway/lean/tail, and HellBull's female shape).
+	var skel := AssetHelper.find_skeleton(main_model)
+	if skel != null:
+		pose_modifier = ProceduralPose.new()
+		pose_modifier.setup(skel, false)
 	_play_locomotion_anim("PATROL")
 
 	eye_light = OmniLight3D.new()
@@ -98,15 +105,31 @@ func _play_locomotion_anim(mode: String) -> void:
 			else:
 				play_anim("Idle", 0.2)
 		"hellbull":
-			if mode == "CHASE":
-				play_anim("IdleNear", 0.2)
+			if mode == "CHASE" or mode == "NEAR":
+				play_anim("IdleNear", 0.25)
 			else:
-				play_anim("Idle", 0.2)
+				play_anim("Idle", 0.25)
 		"spider":
 			if mode == "CHASE":
 				play_anim("Open", 0.15)
 			else:
 				play_anim("Close", 0.2)
+
+func set_feminine() -> void:
+	# Female HellBull: slimmer overall silhouette + bone-shape layer.
+	if visual_root != null:
+		visual_root.scale = Vector3(0.93, 0.99, 0.95)
+	if pose_modifier != null:
+		pose_modifier.feminize = true
+		pose_modifier.phase = 1.3
+
+func set_procedural_pose(p_sway: float, p_lean: float, p_hip: float, p_head: float, p_tail: float, p_speed: float = 1.0) -> void:
+	if pose_modifier != null:
+		pose_modifier.set_pose(p_sway, p_lean, p_hip, p_head, p_tail, p_speed)
+
+func reset_procedural_pose() -> void:
+	if pose_modifier != null:
+		pose_modifier.reset_pose()
 
 func set_stationary(pos: Vector3, yaw: float) -> void:
 	# NPC mode: stays at a fixed spot, never patrols/chases/flees.
@@ -142,7 +165,12 @@ func _physics_process(delta: float) -> void:
 		if dist > 0.1 and dist < 9.0:
 			target_yaw = atan2(to_player.x, to_player.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, 2.2 * delta)
-		_play_locomotion_anim("IDLE")
+		if dist < 6.0:
+			_play_locomotion_anim("NEAR")
+			set_procedural_pose(0.035, 0.03, 0.03, 0.05, 0.45, 0.9)
+		else:
+			_play_locomotion_anim("IDLE")
+			reset_procedural_pose()
 		return
 
 	if vulnerable_to_flashlight and player_ref.flashlight_on and dist < 15.0 and state != "FLEE":

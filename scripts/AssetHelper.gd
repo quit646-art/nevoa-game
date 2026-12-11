@@ -1,6 +1,10 @@
 class_name AssetHelper
 extends RefCounted
 
+# Cache of measured model bounds per path: trees/props repeat dozens of
+# times, and re-measuring every copy slowed down the first load.
+static var _aabb_cache := {}
+
 static func load_normalized_glb(path: String, target_height: float, yaw_deg: float = 0.0) -> Node3D:
 	var wrapper := Node3D.new()
 	if not ResourceLoader.exists(path):
@@ -10,7 +14,12 @@ static func load_normalized_glb(path: String, target_height: float, yaw_deg: flo
 		return wrapper
 	var inst: Node3D = res.instantiate()
 	wrapper.add_child(inst)
-	var aabb := _compute_combined_aabb(inst, Transform3D.IDENTITY)
+	var aabb: AABB
+	if _aabb_cache.has(path):
+		aabb = _aabb_cache[path]
+	else:
+		aabb = _compute_combined_aabb(inst, Transform3D.IDENTITY)
+		_aabb_cache[path] = aabb
 	if aabb.size.y > 0.0001:
 		var scale_factor := target_height / aabb.size.y
 		inst.scale = Vector3.ONE * scale_factor

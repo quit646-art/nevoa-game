@@ -46,7 +46,7 @@ var btn_dialogue_accept: Button
 var btn_dialogue_refuse: Button
 var transition_rect: ColorRect
 var lbl_transition: Label
-var objective_text := "OBJETIVO: ENCONTRE A MAL0 NA CLAREIRA"
+var objective_text := "OBJETIVO: FALE COM A MAL0 OU COM A HELLBULL"
 
 var lbl_end_title: Label
 var lbl_end_desc: Label
@@ -128,7 +128,7 @@ func _build_main_menu() -> void:
 	v.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "A névoa prendeu o vale, mas a Mal0 não está mais caçando você.\nEla espera na clareira, ao lado da fogueira, só observando.\nSiga a trilha pela floresta e fale com ela (E)... se tiver coragem de aceitar o que ela propõe."
+	sub.text = "A névoa prendeu o vale, mas ninguém está mais caçando você.\nA Mal0 espera na clareira, ao lado da fogueira. A HellBull espera no caminho a oeste.\nSiga a trilha pela floresta e fale com uma delas (E)... se tiver coragem de aceitar o que ela propõe."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94))

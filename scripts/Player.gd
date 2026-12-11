@@ -27,6 +27,7 @@ var body_visual: Node3D
 var rat_body_shader_mat: ShaderMaterial
 var cloth_parts := {} # part name -> Array of MeshInstance3D (top, bottom, hat, gloves, shoes, hair)
 var anim_player: AnimationPlayer
+var pose_modifier: ProceduralPose
 var current_anim := ""
 var cam_yaw := 0.0
 var cam_pitch := -0.22
@@ -76,6 +77,9 @@ func _ready() -> void:
 	var rat_skel := AssetHelper.find_skeleton(rat)
 	if rat_skel != null:
 		SoftBones.new().setup(rat_skel)
+		pose_modifier = ProceduralPose.new()
+		pose_modifier.setup(rat_skel, false)
+		pose_modifier.phase = 0.6
 
 	anim_player = AssetHelper.find_anim_player(rat)
 	AssetHelper.configure_loops(anim_player, [
@@ -245,6 +249,14 @@ func set_capture_effects(stain_level: float, wet_level: float) -> void:
 	if rat_body_shader_mat != null:
 		rat_body_shader_mat.set_shader_parameter("stain_amount", clamp(stain_level, 0.0, 1.0))
 		rat_body_shader_mat.set_shader_parameter("wet_amount", clamp(wet_level, 0.0, 1.0))
+
+func set_procedural_pose(p_sway: float, p_lean: float, p_hip: float, p_head: float, p_tail: float, p_speed: float = 1.0) -> void:
+	if pose_modifier != null:
+		pose_modifier.set_pose(p_sway, p_lean, p_hip, p_head, p_tail, p_speed)
+
+func reset_procedural_pose() -> void:
+	if pose_modifier != null:
+		pose_modifier.reset_pose()
 
 func play_anim(anim_name: String, blend: float = 0.16, force: bool = false, speed: float = 1.0) -> void:
 	if anim_player == null:

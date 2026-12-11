@@ -1,21 +1,38 @@
 # nevoa-game — Santuário da Névoa
 
-Jogo 3D em Godot 4.3. A Mal0 não persegue mais o jogador: ela espera
+Jogo 3D em Godot 4.3. Ninguém persegue mais o jogador: a **Mal0** espera
 parada na clareira da floresta animada (árvores e flores balançando,
-vaga-lumes, folhas caindo e fogueira tremulando), ao lado de um anel
-brilhante no chão.
+vaga-lumes, folhas caindo, fogueira tremulando, lua e estrelas), e a
+**HellBull** (versão feminina) espera no canto dela, no caminho a oeste.
+Cada uma tem seu anel brilhante no chão, seu diálogo e sua cena.
 
 ## Como jogar
 
 1. Clique em **JOGAR** — a transição de névoa leva você para a floresta.
-2. Siga a trilha de terra até a clareira com a fogueira.
-3. Aproxime-se da Mal0 e aperte **E** para conversar. Ela provoca o
+2. Siga a trilha de terra: reto até a clareira da Mal0, ou vire a oeste
+   (esquerda) pelo caminho de terra até o canto da HellBull.
+3. Aproxime-se de uma delas e aperte **E** para conversar. Ela provoca o
    personagem e, no fim do diálogo, você escolhe **Aceitar** ou
    **Recusar agora**.
 4. Recusar encerra a conversa (dá para falar com ela de novo depois).
    Aceitar inicia a cena animada com ela, com transição de névoa.
+   - A cena da Mal0 usa as animações pareadas originais (Catch1–5).
+   - A cena da HellBull é nova, feita para o modelo dela: animações
+     próprias (Surprised/IdleNear/Idle) + movimento procedural suave
+     (balanço, inclinação, quadril, cabeça e rabo) + coreografia dos
+     dois se aproximando, abraçando e girando juntos. Ela avança
+     sozinha pelos 5 estágios.
 5. Na cena: **Espaço** avança o estágio, **A/D** gira a câmera,
    **1–5** pula para um estágio, **E** encerra, **R** reinicia.
+
+## Abrir o jogo rápido
+
+Use o `Jogar.bat`. Na **primeira vez em cada pasta** ele importa o
+projeto (o zip do GitHub não traz a pasta `.godot`), e isso demora um
+pouco no console. Nas próximas vezes, **na mesma pasta**, abre direto.
+Por isso, não baixe o zip de novo a cada atualização: mantenha a mesma
+pasta e atualize só os arquivos (ou use o GitHub Desktop com Pull),
+para a pasta `.godot` continuar lá e a abertura ser rápida.
 
 ## Controles
 
@@ -26,8 +43,9 @@ brilhante no chão.
 ## Estrutura
 
 - `scenes/Main.tscn` — cena principal (tudo é montado por código)
-- `scripts/GameManager.gd` — estados do jogo, diálogo e transições
-- `scripts/ForestMap.gd` — mapa da floresta animada e clareira
-- `scripts/EnemyAI.gd` — Mal0 (modo parado/interagível)
+- `scripts/GameManager.gd` — estados do jogo, diálogos, cenas e transições
+- `scripts/ForestMap.gd` — floresta animada, clareira e canto da HellBull
+- `scripts/EnemyAI.gd` — Mal0 e HellBull (modo parado/interagível)
+- `scripts/ProceduralPose.gd` — pose procedural e forma feminina da HellBull
 - `scripts/Player.gd` — personagem jogável
 - `scripts/HUD.gd` — menus, diálogo e fade de transição

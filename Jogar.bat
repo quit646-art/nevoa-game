@@ -38,6 +38,7 @@ rem Sem importar uma vez, o jogo abre numa tela cinza vazia.
 if not exist "%~dp0.godot\global_script_class_cache.cfg" (
     echo Primeira vez neste PC: importando os arquivos do jogo...
     echo Isso pode demorar um pouco, nao feche esta janela.
+    echo Nas proximas vezes, nesta mesma pasta, abre direto e rapido.
     start /wait "" "%GODOT%" --headless --import --path "%~dp0."
     echo Importacao concluida.
 )
