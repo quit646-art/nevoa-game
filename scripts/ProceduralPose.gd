@@ -28,11 +28,18 @@ var t_head_tilt := 0.0
 var t_tail_sway := 0.25
 var t_speed := 1.0
 
+# Manual two-bone CCD arm IK (CCDIK3D does not exist in Godot 4.3, using it
+# broke the whole EnemyAI script and the characters vanished).
+var grab_active := false
+var grab_target_l := Vector3.ZERO # world space
+var grab_target_r := Vector3.ZERO
+
 const TRACKED_BONES := [
 	"Pelvis", "Belly", "Spine1", "Spine2", "Spine3", "Neck", "Head",
 	"Tail1", "Tail2", "Tail3", "Tail6", "Tail9",
 	"Boob_L", "Boob_R", "Boob_L_001", "Boob_L_002", "Boob_R_001", "Boob_R_002",
 	"Buttock_L", "Buttock_R", "Humerus_L", "Humerus_R",
+	"Forearm_L", "Forearm_R", "Hand_L", "Hand_R",
 	"Balls", "Pen1", "Pen2", "Pen3",
 ]
 
@@ -116,3 +123,30 @@ func _process_modification() -> void:
 	for i in range(tail_names.size()):
 		var w := sin(time * 2.6 + phase - float(i) * 0.55) * tail_sway * (0.35 + float(i) * 0.16)
 		_add_rot(tail_names[i], Vector3(0.0, w, w * 0.4))
+	_apply_grab_ik()
+
+func _aim_bone_at(bone_name: String, hand_name: String, target_local: Vector3) -> void:
+	if not bone_idx.has(bone_name) or not bone_idx.has(hand_name):
+		return
+	var bone: int = bone_idx[bone_name]
+	var hand: int = bone_idx[hand_name]
+	var joint_pos := skel.get_bone_global_pose(bone).origin
+	var hand_pos := skel.get_bone_global_pose(hand).origin
+	var v1 := hand_pos - joint_pos
+	var v2 := target_local - joint_pos
+	if v1.length() < 0.0001 or v2.length() < 0.0001:
+		return
+	var q := Quaternion(v1.normalized(), v2.normalized())
+	var pose := skel.get_bone_global_pose(bone)
+	skel.set_bone_global_pose(bone, Transform3D(Basis(q) * pose.basis, pose.origin))
+
+func _apply_grab_ik() -> void:
+	if not grab_active:
+		return
+	var target_l := skel.to_local(grab_target_l)
+	var target_r := skel.to_local(grab_target_r)
+	for i in range(10):
+		_aim_bone_at("Forearm_L", "Hand_L", target_l)
+		_aim_bone_at("Humerus_L", "Hand_L", target_l)
+		_aim_bone_at("Forearm_R", "Hand_R", target_r)
+		_aim_bone_at("Humerus_R", "Hand_R", target_r)

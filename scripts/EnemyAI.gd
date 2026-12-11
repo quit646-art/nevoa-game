@@ -32,8 +32,9 @@ var breast_l: MeshInstance3D
 var breast_r: MeshInstance3D
 var nipple_l: MeshInstance3D
 var nipple_r: MeshInstance3D
-var ik_left: CCDIK3D
-var ik_right: CCDIK3D
+var grab_target_l: Node3D
+var grab_target_r: Node3D
+var grab_active := false
 var breast_bounce := 0.0
 
 func setup(title: String, etype: String, model_paths: Array[String], target_height: float, pts: Array[Vector3], p_speed: float, c_speed: float, detect: float, flash_vuln: bool, glow_color: Color) -> void:
@@ -201,33 +202,21 @@ func _update_breasts(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_breasts(delta)
+	if grab_active and pose_modifier != null and grab_target_l != null and grab_target_r != null:
+		pose_modifier.grab_target_l = grab_target_l.global_position
+		pose_modifier.grab_target_r = grab_target_r.global_position
 
 func setup_grab_ik(left_target: Node3D, right_target: Node3D) -> void:
 	# Arms really reach for and hold the player during her scene.
-	if skeleton_ref == null:
-		return
-	if ik_left == null:
-		ik_left = CCDIK3D.new()
-		ik_left.root_bone_name = "Humerus_L"
-		ik_left.tip_bone_name = "Hand_L"
-		ik_left.max_iterations = 12
-		ik_left.min_distance = 0.01
-		skeleton_ref.add_child(ik_left)
-		ik_right = CCDIK3D.new()
-		ik_right.root_bone_name = "Humerus_R"
-		ik_right.tip_bone_name = "Hand_R"
-		ik_right.max_iterations = 12
-		ik_right.min_distance = 0.01
-		skeleton_ref.add_child(ik_right)
-	ik_left.target_node = ik_left.get_path_to(left_target)
-	ik_right.target_node = ik_right.get_path_to(right_target)
+	# Manual CCD IK lives in ProceduralPose (no CCDIK3D in Godot 4.3).
+	grab_target_l = left_target
+	grab_target_r = right_target
 	set_grab_ik_active(true)
 
 func set_grab_ik_active(on: bool) -> void:
-	if ik_left != null:
-		ik_left.active = on
-	if ik_right != null:
-		ik_right.active = on
+	grab_active = on
+	if pose_modifier != null:
+		pose_modifier.grab_active = on
 
 func set_procedural_pose(p_sway: float, p_lean: float, p_hip: float, p_head: float, p_tail: float, p_speed: float = 1.0) -> void:
 	if pose_modifier != null:
