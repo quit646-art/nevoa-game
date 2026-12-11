@@ -32,6 +32,16 @@ if not defined GODOT (
 )
 
 echo Encontrei: "%GODOT%"
+
+rem Projeto baixado do GitHub nao traz a pasta .godot (cache de importacao).
+rem Sem importar uma vez, o jogo abre numa tela cinza vazia.
+if not exist "%~dp0.godot\global_script_class_cache.cfg" (
+    echo Primeira vez neste PC: importando os arquivos do jogo...
+    echo Isso pode demorar um pouco, nao feche esta janela.
+    start /wait "" "%GODOT%" --headless --import --path "%~dp0."
+    echo Importacao concluida.
+)
+
 echo Abrindo o jogo...
 start "" "%GODOT%" --path "%~dp0."
 exit /b 0
