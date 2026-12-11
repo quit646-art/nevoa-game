@@ -4,10 +4,13 @@ extends Node3D
 
 const CLEARING_CENTER := Vector3(0.0, 0.0, -6.0)
 const FIRE_POS := Vector3(3.4, 0.0, -7.6)
+const MAL0_POS := Vector3(0.6, 0.0, -9.0) # where Mal0 stands waiting
 
 var sway_items: Array = [] # {node, phase, amp, yaw, speed}
 var fire_light: OmniLight3D
 var fire_base_energy := 3.2
+var spot_ring: MeshInstance3D
+var spot_mat: StandardMaterial3D
 var leaves: CPUParticles3D
 var follow_target: Node3D
 var t := 0.0
@@ -18,6 +21,7 @@ func build(owner_gm: Node3D) -> void:
 	_build_ground()
 	_build_trees_and_props()
 	_build_campfire()
+	_build_mal0_spot()
 	_build_fireflies()
 	_build_leaves()
 
@@ -152,7 +156,7 @@ func _build_trees_and_props() -> void:
 		var sp := Vector3(cos(ang3) * dist3, 0, sin(ang3) * dist3)
 		if abs(sp.x) < 1.6 and sp.z > -4.0 and sp.z < 13.0:
 			continue
-		if sp.distance_to(FIRE_POS) < 2.2 or sp.distance_to(CLEARING_CENTER) < 1.8:
+		if sp.distance_to(FIRE_POS) < 2.2 or sp.distance_to(CLEARING_CENTER) < 1.8 or sp.distance_to(MAL0_POS) < 2.4:
 			continue
 		var d: Array = small[i % small.size()]
 		var yaw3 := rng.randf_range(0.0, TAU)
@@ -239,6 +243,45 @@ func _build_campfire() -> void:
 	fire_light.omni_range = 13.0
 	fire_light.shadow_enabled = true
 	fire.add_child(fire_light)
+
+func _build_mal0_spot() -> void:
+	# Soft glowing ring on the ground marking where Mal0 waits,
+	# so the player reads the spot as "go talk to her here".
+	spot_ring = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.45
+	tm.outer_radius = 1.62
+	tm.rings = 48
+	tm.ring_segments = 8
+	spot_ring.mesh = tm
+	# TorusMesh already lies flat (XZ plane), like a ring on the ground.
+	spot_ring.position = MAL0_POS + Vector3(0, 0.06, 0)
+	spot_mat = StandardMaterial3D.new()
+	spot_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spot_mat.albedo_color = Color(1.0, 0.45, 0.60, 0.55)
+	spot_mat.emission_enabled = true
+	spot_mat.emission = Color(1.0, 0.40, 0.55)
+	spot_mat.emission_energy_multiplier = 1.8
+	spot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spot_ring.material_override = spot_mat
+	add_child(spot_ring)
+
+	# A few glowing mushrooms around her spot.
+	for i in range(7):
+		var a := (TAU / 7.0) * i + 0.4
+		var shroom := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.11
+		sm.height = 0.16
+		shroom.mesh = sm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.55, 0.95, 0.85)
+		m.emission_enabled = true
+		m.emission = Color(0.35, 0.95, 0.80)
+		m.emission_energy_multiplier = 2.2
+		shroom.material_override = m
+		shroom.position = MAL0_POS + Vector3(cos(a) * 1.9, 0.08, sin(a) * 1.9)
+		add_child(shroom)
 
 func _soft_dot_texture() -> ImageTexture:
 	var sz := 32
@@ -334,5 +377,11 @@ func _process(delta: float) -> void:
 		)
 	if fire_light != null:
 		fire_light.light_energy = fire_base_energy + sin(t * 17.0) * 0.35 + sin(t * 9.3 + 1.7) * 0.28 + randf_range(-0.12, 0.12)
+	if spot_ring != null and spot_mat != null:
+		var pulse := 0.5 + 0.5 * sin(t * 2.4)
+		var s := 1.0 + pulse * 0.05
+		spot_ring.scale = Vector3(s, 1.0, s)
+		spot_mat.albedo_color.a = 0.38 + pulse * 0.30
+		spot_mat.emission_energy_multiplier = 1.4 + pulse * 1.1
 	if leaves != null and follow_target != null:
 		leaves.global_position = follow_target.global_position + Vector3(0, 12.0, 0)

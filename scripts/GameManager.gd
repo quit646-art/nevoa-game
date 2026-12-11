@@ -5,18 +5,17 @@ var sun_light: DirectionalLight3D
 var menu_camera: Camera3D
 var player: PlayerController
 var hud: GameHUD
+var forest_map: ForestMap
+var mal0: EnemyAI
+var mal0_pos := ForestMap.MAL0_POS
+var dialogue_step := 0
+var dialogue_refused_once := false
+var cutscene_consensual := false
+var is_transitioning := false
 
 var enemies: Array[EnemyAI] = []
-var relics: Array[Dictionary] = [] # {node, pos, activated, light, crystal, beam}
-var portal_node: Node3D
-var portal_light: OmniLight3D
-var portal_beam: MeshInstance3D
-var portal_active := false
-var crow_node: Node3D
-var crow_anim: AnimationPlayer
-var crow_pos := Vector3(3.2, 0.0, 2.2)
 
-var game_state := "MENU" # MENU, PLAYING, PAUSED, CUTSCENE, ENDED
+var game_state := "MENU" # MENU, PLAYING, PAUSED, DIALOGUE, TRANSITION, CUTSCENE, ENDED
 var cutscene_camera: Camera3D
 var cutscene_light: OmniLight3D
 var cutscene_particles: CPUParticles3D
@@ -41,22 +40,27 @@ var god_mode := false
 var bright_mode := false
 var current_time_preset := "clear_night"
 var elapsed_time := 0.0
-var relics_activated := 0
 var menu_orbit_angle := 0.0
 var guide_beam: MeshInstance3D
 var guide_timer := 0.0
 
 func _ready() -> void:
 	_build_environment()
-	_build_terrain_and_props()
-	_build_relics_and_portal()
-	_build_crow_guide()
+	# Animated forest glade (swaying trees/flowers, fireflies, falling
+	# leaves, flickering campfire) replaces the old sanctuary map.
+	forest_map = ForestMap.new()
+	forest_map.build(self)
+	_build_guide_beam()
 	_build_player()
+	forest_map.follow_target = player
 	_build_enemies()
 	_build_menu_camera()
 	_build_audio()
 	_build_hud()
 	apply_time_preset("clear_night")
+	# Arrive through the fog: start covered, then reveal the menu.
+	hud.cover_screen()
+	hud.fade_in(0.9)
 
 func _build_audio() -> void:
 	sfx_ambience = AudioStreamPlayer.new()
@@ -152,308 +156,43 @@ func _build_environment() -> void:
 	sun_light.shadow_enabled = true
 	add_child(sun_light)
 
-func _build_terrain_and_props() -> void:
-	# Ground plane with physics
-	var ground := StaticBody3D.new()
-	ground.collision_layer = 1
-	add_child(ground)
-
-	var g_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(140, 140)
-	plane.subdivide_width = 12
-	plane.subdivide_depth = 12
-	g_mesh.mesh = plane
-	var g_mat := StandardMaterial3D.new()
-	g_mat.albedo_color = Color(0.13, 0.18, 0.14)
-	g_mat.roughness = 0.92
-	g_mesh.material_override = g_mat
-	ground.add_child(g_mesh)
-
-	var g_col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(140, 1.0, 140)
-	g_col.shape = box
-	g_col.position = Vector3(0, -0.5, 0)
-	ground.add_child(g_col)
-
-	# Central Sanctuary Stone Plaza
-	var plaza := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 7.5
-	cyl.bottom_radius = 8.2
-	cyl.height = 0.18
-	plaza.mesh = cyl
-	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_color = Color(0.24, 0.26, 0.30)
-	p_mat.roughness = 0.85
-	plaza.material_override = p_mat
-	plaza.position = Vector3(0, 0.09, 0)
-	add_child(plaza)
-
-	# Landmark: WaterTower near north-center
-	var wt := AssetHelper.load_normalized_glb("res://assets/env/WaterTower.glb", 13.0, 20.0)
-	wt.position = Vector3(-12, 0, -14)
-	add_child(wt)
-	_add_simple_collider(Vector3(-12, 2.5, -14), Vector3(3.2, 5.0, 3.2))
-
-	# Electric poles along a misty path
-	for px in [-24.0, -8.0, 10.0, 26.0]:
-		var pole := AssetHelper.load_normalized_glb("res://assets/env/ElectricPole_Cylinder_001.glb", 8.5, 0.0)
-		pole.position = Vector3(px, 0, -5.5)
-		add_child(pole)
-		_add_simple_collider(Vector3(px, 2.0, -5.5), Vector3(0.6, 4.0, 0.6))
-
-	# Outer forest ring + scattered trees, rocks, logs, bushes (deterministic seed)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 420682
-	var tree_paths := [
-		"res://assets/env/SpruceTree2.glb",
-		"res://assets/env/SpruceTree3.glb",
-		"res://assets/env/Tree1.glb",
-	]
-	# Perimeter ring (keeps valley enclosed naturally)
-	for i in range(44):
-		var ang := (TAU / 44.0) * i
-		var dist := rng.randf_range(48.0, 56.0)
-		var pos := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
-		var tp: String = tree_paths[i % tree_paths.size()]
-		var t := AssetHelper.load_normalized_glb(tp, rng.randf_range(9.0, 13.5), rng.randf_range(0, 360))
-		t.position = pos
-		add_child(t)
-
-	# Mid-forest trees (avoiding center plaza and relic spots)
-	for i in range(36):
-		var ang := rng.randf_range(0, TAU)
-		var dist := rng.randf_range(13.0, 44.0)
-		var pos := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
-		if pos.length() < 12.0:
-			continue
-		var tp: String = tree_paths[i % tree_paths.size()]
-		var t := AssetHelper.load_normalized_glb(tp, rng.randf_range(7.0, 11.0), rng.randf_range(0, 360))
-		t.position = pos
-		add_child(t)
-		_add_simple_collider(pos + Vector3(0, 1.5, 0), Vector3(0.9, 3.0, 0.9))
-
-	# Rocks & logs for cover
-	var prop_paths := ["res://assets/env/Rock2.glb", "res://assets/env/Rock3.glb", "res://assets/env/TreeLog.glb", "res://assets/env/Bush.glb"]
-	for i in range(28):
-		var ang := rng.randf_range(0, TAU)
-		var dist := rng.randf_range(10.0, 42.0)
-		var pos := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
-		var pp: String = prop_paths[i % prop_paths.size()]
-		var h := 1.4 if pp.contains("Bush") else rng.randf_range(1.1, 2.4)
-		var pr := AssetHelper.load_normalized_glb(pp, h, rng.randf_range(0, 360))
-		pr.position = pos
-		add_child(pr)
-
-func _add_simple_collider(pos: Vector3, size: Vector3) -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = 1
-	sb.position = pos
-	var cs := CollisionShape3D.new()
-	var b := BoxShape3D.new()
-	b.size = size
-	cs.shape = b
-	sb.add_child(cs)
-	add_child(sb)
-
-func _build_relics_and_portal() -> void:
-	var relic_positions := [
-		Vector3(24, 0, 18),
-		Vector3(-28, 0, 20),
-		Vector3(-30, 0, -24),
-		Vector3(26, 0, -26),
-		Vector3(0, 0, -38),
-	]
-
-	for i in range(relic_positions.size()):
-		var pos: Vector3 = relic_positions[i]
-		var shrine := Node3D.new()
-		shrine.position = pos
-		add_child(shrine)
-
-		var base_prop := AssetHelper.load_normalized_glb("res://assets/env/Generator.glb", 1.15, i * 60.0)
-		shrine.add_child(base_prop)
-
-		var crystal := MeshInstance3D.new()
-		var cm := PrismMesh.new()
-		cm.size = Vector3(0.6, 1.0, 0.6)
-		crystal.mesh = cm
-		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = Color(0.95, 0.65, 0.25)
-		cmat.emission_enabled = true
-		cmat.emission = Color(1.0, 0.60, 0.18)
-		cmat.emission_energy_multiplier = 2.6
-		crystal.material_override = cmat
-		crystal.position = Vector3(0, 1.9, 0)
-		shrine.add_child(crystal)
-
-		var beam := MeshInstance3D.new()
-		var bm := CylinderMesh.new()
-		bm.top_radius = 0.08
-		bm.bottom_radius = 0.18
-		bm.height = 18.0
-		beam.mesh = bm
-		var bmat := StandardMaterial3D.new()
-		bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		bmat.albedo_color = Color(1.0, 0.68, 0.25, 0.22)
-		bmat.emission_enabled = true
-		bmat.emission = Color(1.0, 0.65, 0.20)
-		bmat.emission_energy_multiplier = 1.5
-		bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		beam.material_override = bmat
-		beam.position = Vector3(0, 9.0, 0)
-		shrine.add_child(beam)
-
-		var light := OmniLight3D.new()
-		light.position = Vector3(0, 2.2, 0)
-		light.light_color = Color(1.0, 0.72, 0.32)
-		light.light_energy = 2.6
-		light.omni_range = 13.0
-		shrine.add_child(light)
-
-		relics.append({
-			"node": shrine,
-			"pos": pos,
-			"activated": false,
-			"light": light,
-			"crystal": crystal,
-			"beam": beam,
-		})
-
-	# Escape Portal at center plaza
-	portal_node = Node3D.new()
-	portal_node.position = Vector3(0, 0, -2.5)
-	add_child(portal_node)
-
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 1.65
-	tm.outer_radius = 2.15
-	ring.mesh = tm
-	ring.rotation_degrees.x = 90.0
-	ring.position = Vector3(0, 2.2, 0)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.25, 0.30, 0.38)
-	rmat.emission_enabled = true
-	rmat.emission = Color(0.18, 0.32, 0.45)
-	rmat.emission_energy_multiplier = 0.8
-	ring.material_override = rmat
-	portal_node.add_child(ring)
-
-	portal_beam = MeshInstance3D.new()
-	var pbm := CylinderMesh.new()
-	pbm.top_radius = 1.5
-	pbm.bottom_radius = 1.5
-	pbm.height = 24.0
-	portal_beam.mesh = pbm
-	var pbmat := StandardMaterial3D.new()
-	pbmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pbmat.albedo_color = Color(0.25, 0.95, 1.0, 0.30)
-	pbmat.emission_enabled = true
-	pbmat.emission = Color(0.25, 0.95, 1.0)
-	pbmat.emission_energy_multiplier = 3.0
-	pbmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	portal_beam.material_override = pbmat
-	portal_beam.position = Vector3(0, 12.0, 0)
-	portal_beam.visible = false
-	portal_node.add_child(portal_beam)
-
-	portal_light = OmniLight3D.new()
-	portal_light.position = Vector3(0, 2.3, 0)
-	portal_light.light_color = Color(0.35, 0.85, 1.0)
-	portal_light.light_energy = 1.4
-	portal_light.omni_range = 14.0
-	portal_node.add_child(portal_light)
-
-	# Crow guidance arrow beam
+func _build_guide_beam() -> void:
 	guide_beam = MeshInstance3D.new()
 	var gm := BoxMesh.new()
 	gm.size = Vector3(0.18, 0.12, 3.0)
 	guide_beam.mesh = gm
 	var gmat := StandardMaterial3D.new()
-	gmat.albedo_color = Color(0.35, 1.0, 0.85)
+	gmat.albedo_color = Color(1.0, 0.55, 0.68)
 	gmat.emission_enabled = true
-	gmat.emission = Color(0.35, 1.0, 0.85)
+	gmat.emission = Color(1.0, 0.55, 0.68)
 	gmat.emission_energy_multiplier = 3.0
 	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	guide_beam.material_override = gmat
 	guide_beam.visible = false
 	add_child(guide_beam)
 
-func _build_crow_guide() -> void:
-	crow_node = Node3D.new()
-	crow_node.position = crow_pos
-	add_child(crow_node)
-
-	var crow_model := AssetHelper.load_normalized_glb("res://assets/characters/croww.glb", 0.72, -135.0)
-	crow_node.add_child(crow_model)
-	crow_anim = AssetHelper.find_anim_player(crow_model)
-	AssetHelper.configure_loops(crow_anim, ["Idle", "Flight"])
-	if crow_anim != null and crow_anim.has_animation("Idle"):
-		crow_anim.play("Idle")
-
-	var cl := OmniLight3D.new()
-	cl.position = Vector3(0, 0.9, 0)
-	cl.light_color = Color(0.55, 0.95, 1.0)
-	cl.light_energy = 1.6
-	cl.omni_range = 6.0
-	crow_node.add_child(cl)
-
 func _build_player() -> void:
 	player = PlayerController.new()
-	player.position = Vector3(0, 0.2, 5.5)
+	# Start of the dirt path; the clearing (and Mal0) is straight ahead (-Z).
+	player.position = Vector3(0, 0.2, 10.5)
 	add_child(player)
 
 func _build_enemies() -> void:
-	# 1. Mal0 — Fast stalker patrolling the relics, vulnerable to flashlight
-	var mal0 := EnemyAI.new()
+	# Mal0 no longer hunts the player. She waits, standing still in the
+	# clearing beside the campfire, and only turns to face whoever
+	# approaches her. Talking to her is handled in _process/_start_dialogue.
+	mal0 = EnemyAI.new()
 	add_child(mal0)
 	mal0.setup(
 		"Mal0", "mal0",
 		["res://assets/characters/MalO.glb"],
 		2.35,
-		[Vector3(20, 0, 12), Vector3(-20, 0, 16), Vector3(-24, 0, -20), Vector3(22, 0, -22)],
-		3.8, 7.1, 18.0, true, Color(1.0, 0.28, 0.22)
+		[mal0_pos],
+		0.0, 0.0, 0.0, false, Color(1.0, 0.42, 0.52)
 	)
 	mal0.player_ref = player
-	mal0.player_caught.connect(_on_player_caught)
+	mal0.set_stationary(mal0_pos, 0.0) # facing the path (+Z), toward arrivals
 	enemies.append(mal0)
-
-	# 2. HellBull — Heavy guardian patrolling the northern sanctuary
-	var bull := EnemyAI.new()
-	add_child(bull)
-	bull.setup(
-		"HellBull", "hellbull",
-		[
-			"res://assets/characters/HellbullBodyMale.glb",
-			"res://assets/characters/HellbullHead.glb",
-			"res://assets/characters/HellbullHorns.glb",
-			"res://assets/characters/HellbullCloth.glb",
-			"res://assets/characters/HellbullBodyChains.glb",
-		],
-		2.85,
-		[Vector3(-16, 0, -18), Vector3(14, 0, -18), Vector3(0, 0, -34)],
-		2.6, 5.4, 14.5, false, Color(1.0, 0.45, 0.15)
-	)
-	bull.player_ref = player
-	bull.player_caught.connect(_on_player_caught)
-	enemies.append(bull)
-
-	# 3. Spider — Lurker guarding the eastern ruins, vulnerable to flashlight
-	var spider := EnemyAI.new()
-	add_child(spider)
-	spider.setup(
-		"Aranha das Sombras", "spider",
-		["res://assets/characters/SpiderArms.glb"],
-		1.65,
-		[Vector3(24, 0, -6), Vector3(28, 0, 14), Vector3(18, 0, 22)],
-		3.1, 6.2, 13.0, true, Color(0.85, 0.30, 1.0)
-	)
-	spider.player_ref = player
-	spider.player_caught.connect(_on_player_caught)
-	enemies.append(spider)
 
 func _build_menu_camera() -> void:
 	menu_camera = Camera3D.new()
@@ -552,26 +291,35 @@ func _build_hud() -> void:
 	)
 	hud.test_capture_clicked.connect(func():
 		_resume_game()
-		if enemies.size() > 0:
-			_start_capture_cutscene(enemies[0])
+		if mal0 != null:
+			_begin_cutscene(mal0, 0, true)
 	)
 	hud.test_capture_alt_clicked.connect(func():
 		_resume_game()
-		if enemies.size() > 0:
-			_start_capture_cutscene(enemies[0], 1)
+		if mal0 != null:
+			_begin_cutscene(mal0, 1, true)
 	)
 	hud.skip_cutscene_clicked.connect(_advance_cutscene_stage)
+	hud.dialogue_choice.connect(_on_dialogue_choice)
 
 func _start_game() -> void:
-	game_state = "PLAYING"
+	if game_state != "MENU" or is_transitioning:
+		return
+	is_transitioning = true
+	game_state = "TRANSITION"
+	await hud.fade_out(0.55, "A névoa se abre para a floresta...")
 	menu_camera.current = false
 	player.camera.current = true
-	player.controls_enabled = true
 	for e in enemies:
 		e.active = true
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	hud.show_gameplay()
-	hud.show_toast("Acenda as 5 Reliquias de Luz! Fale com o Corvo [E] se precisar de direcao.", 4.5)
+	hud.set_objective("OBJETIVO: ENCONTRE A MAL0 NA CLAREIRA")
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	await hud.fade_in(0.7)
+	player.controls_enabled = true
+	game_state = "PLAYING"
+	is_transitioning = false
+	hud.show_toast("Siga a trilha até a clareira. A Mal0 está esperando por você [E].", 4.5)
 
 func _pause_game() -> void:
 	game_state = "PAUSED"
@@ -586,14 +334,91 @@ func _resume_game() -> void:
 	hud.show_gameplay()
 
 func _restart_level() -> void:
-	get_tree().paused = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	get_tree().reload_current_scene()
+	_reload_with_transition()
 
 func _return_to_menu() -> void:
+	_reload_with_transition()
+
+func _reload_with_transition() -> void:
+	if is_transitioning:
+		return
+	is_transitioning = true
+	game_state = "TRANSITION"
 	get_tree().paused = false
+	player.controls_enabled = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	await hud.fade_out(0.5, "A névoa cobre tudo de novo...")
 	get_tree().reload_current_scene()
+
+const DIALOGUE_LINES := [
+	"Você veio até a minha clareira... Eu senti você chegando muito antes de te ver entre as árvores.",
+	"Não precisa fingir que veio só passear. Seu coração está batendo tão alto que a floresta inteira consegue ouvir.",
+	"Chega mais perto. Se você aceitar, eu paro de provocar de longe... e mostro exatamente o que eu quero fazer com você.",
+]
+const DIALOGUE_REFUSED := "Hm. Recusando... ou só querendo que eu insista mais um pouco? Tudo bem. Estarei aqui, esperando você criar coragem."
+const DIALOGUE_AGAIN := "Voltou. Eu sabia que voltaria. Então... vai aceitar dessa vez, ou vai continuar só me olhando?"
+
+func _start_dialogue() -> void:
+	if game_state != "PLAYING" or mal0 == null:
+		return
+	game_state = "DIALOGUE"
+	dialogue_step = 0
+	player.controls_enabled = false
+	player.velocity = Vector3.ZERO
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	hud.lbl_prompt.visible = false
+	hud.set_objective("OBJETIVO: CONVERSE COM A MAL0")
+	if dialogue_refused_once:
+		# Shorter, teasing version on repeat talks: straight to the choice.
+		dialogue_step = DIALOGUE_LINES.size() - 1
+		hud.show_dialogue("MAL0", DIALOGUE_AGAIN, true)
+	else:
+		hud.show_dialogue("MAL0", DIALOGUE_LINES[0], false)
+
+func _on_dialogue_choice(choice: String) -> void:
+	if game_state != "DIALOGUE":
+		return
+	match choice:
+		"next":
+			if dialogue_step >= DIALOGUE_LINES.size():
+				_end_dialogue()
+				return
+			dialogue_step += 1
+			if dialogue_step >= DIALOGUE_LINES.size() - 1:
+				hud.show_dialogue("MAL0", DIALOGUE_LINES[DIALOGUE_LINES.size() - 1], true)
+			else:
+				hud.show_dialogue("MAL0", DIALOGUE_LINES[dialogue_step], false)
+		"refuse":
+			dialogue_refused_once = true
+			dialogue_step = DIALOGUE_LINES.size()
+			hud.show_dialogue("MAL0", DIALOGUE_REFUSED, false)
+		"accept":
+			hud.hide_dialogue()
+			_begin_cutscene(mal0, 0, true)
+
+func _end_dialogue() -> void:
+	hud.hide_dialogue()
+	hud.set_objective("OBJETIVO: FALE COM A MAL0 QUANDO ESTIVER PRONTO")
+	game_state = "PLAYING"
+	player.controls_enabled = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _begin_cutscene(enemy: EnemyAI, variant: int, consensual: bool) -> void:
+	# Animated fog transition into the scene, wherever we came from
+	# (dialogue choice or the pause-menu test buttons).
+	if is_transitioning or enemy == null:
+		return
+	is_transitioning = true
+	cutscene_consensual = consensual
+	game_state = "TRANSITION"
+	player.controls_enabled = false
+	player.velocity = Vector3.ZERO
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var caption := "Ela sorri... e a névoa se fecha ao redor de vocês." if consensual else ""
+	await hud.fade_out(0.65, caption)
+	_start_capture_cutscene(enemy, variant)
+	await hud.fade_in(0.75)
+	is_transitioning = false
 
 func _on_player_caught(enemy: EnemyAI) -> void:
 	if god_mode or game_state != "PLAYING":
@@ -700,8 +525,9 @@ func _play_cutscene_stage(idx: int) -> void:
 
 	cutscene_particles.emitting = not is_final
 	cutscene_splash_particles.emitting = (cutscene_stages.size() > 1 and idx >= 3)
-	hud.show_cutscene("CAPTURA (%s) — Estagio %d/%d | [Espaco] Proximo | [A/D] Camera | [1-5] | [E] Sair" % [
-		cutscene_enemy_name, idx + 1, cutscene_stages.size()
+	var scene_label: String = ("CENA COM A %s" % cutscene_enemy_name.to_upper()) if cutscene_consensual else ("CAPTURA (%s)" % cutscene_enemy_name)
+	hud.show_cutscene("%s — Estágio %d/%d | [Espaço] Próximo | [A/D] Câmera | [1-5] | [E] Sair" % [
+		scene_label, idx + 1, cutscene_stages.size()
 	])
 	if idx == 0 or is_final:
 		hud.trigger_capture_flash(Color(0.75, 0.18, 0.45), 0.25)
@@ -709,9 +535,17 @@ func _play_cutscene_stage(idx: int) -> void:
 			_play_sfx("res://assets/sounds/danger_pulse.wav", -4.0)
 
 func _advance_cutscene_stage() -> void:
-	if game_state != "CUTSCENE":
+	if game_state != "CUTSCENE" or is_transitioning:
 		return
+	if cutscene_stage_idx + 1 >= cutscene_stages.size():
+		_finish_capture_cutscene()
+		return
+	# Short fog dip between animation stages.
+	is_transitioning = true
+	await hud.fade_out(0.22)
 	_play_cutscene_stage(cutscene_stage_idx + 1)
+	await hud.fade_in(0.32)
+	is_transitioning = false
 
 func _get_cutscene_focus_point() -> Vector3:
 	if cutscene_enemy != null:
@@ -725,14 +559,22 @@ func _get_cutscene_focus_point() -> Vector3:
 	return cutscene_center + Vector3(0, 1.02, 0)
 
 func _finish_capture_cutscene() -> void:
-	if game_state != "CUTSCENE":
+	if game_state != "CUTSCENE" or is_transitioning:
 		return
+	is_transitioning = true
+	game_state = "TRANSITION"
+	await hud.fade_out(0.6, "A névoa guarda o resto para ela...")
 	game_state = "ENDED"
 	cutscene_light.visible = false
 	cutscene_particles.emitting = false
 	cutscene_splash_particles.emitting = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	hud.show_end(false, "%s te capturou na nevoa. Aperte R ou clique em Reiniciar Fase." % cutscene_enemy_name, elapsed_time)
+	if cutscene_consensual:
+		hud.show_end(true, "Você aceitou, e a %s conseguiu exatamente o que queria na clareira. Aperte R ou clique em Reiniciar Fase para viver de novo." % cutscene_enemy_name, elapsed_time, "A MAL0 TE PEGOU")
+	else:
+		hud.show_end(false, "%s te capturou na névoa. Aperte R ou clique em Reiniciar Fase." % cutscene_enemy_name, elapsed_time)
+	await hud.fade_in(0.7)
+	is_transitioning = false
 
 func apply_time_preset(preset: String) -> void:
 	current_time_preset = preset
@@ -790,10 +632,7 @@ func apply_time_preset(preset: String) -> void:
 func _activate_guide_beam() -> void:
 	guide_timer = 7.0
 	guide_beam.visible = true
-	if crow_anim != null and crow_anim.has_animation("Warning"):
-		crow_anim.play("Warning", 0.1)
-	_play_sfx("res://assets/sounds/crow_call.wav", -4.0)
-	hud.show_toast("O Corvo revelou a direcao da proxima Reliquia!", 3.0)
+	hud.show_toast("A luz aponta para a clareira onde a Mal0 espera.", 3.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause_game"):
@@ -804,11 +643,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("quick_restart"):
 		if game_state == "PLAYING" or game_state == "ENDED" or game_state == "CUTSCENE":
 			_restart_level()
+	elif event.is_action_pressed("interact") and game_state == "DIALOGUE":
+		# [E] advances lines; the accept/refuse choice itself is by mouse/keyboard focus.
+		if hud.btn_dialogue_next.visible:
+			_on_dialogue_choice("next")
 	elif event.is_action_pressed("jump") and game_state == "CUTSCENE":
 		_advance_cutscene_stage()
 	elif event.is_action_pressed("interact") and game_state == "CUTSCENE":
 		_finish_capture_cutscene()
-	elif game_state == "CUTSCENE" and event is InputEventKey and event.pressed:
+	elif game_state == "CUTSCENE" and not is_transitioning and event is InputEventKey and event.pressed:
 		var kc: int = event.keycode
 		if kc >= KEY_1 and kc <= KEY_5:
 			var target_stage := kc - KEY_1
@@ -821,16 +664,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.show_toast("Luz Clara do Jogo: " + ("ATIVADA" if bright_mode else "NORMAL"), 2.0)
 
 func _process(delta: float) -> void:
-	# Animate crystals
-	for r in relics:
-		var cr: MeshInstance3D = r["crystal"]
-		cr.rotate_y(delta * (2.5 if r["activated"] else 1.2))
-
-	if game_state == "MENU":
-		menu_orbit_angle += delta * 0.22
-		menu_camera.position = Vector3(cos(menu_orbit_angle) * 16.0, 7.5, sin(menu_orbit_angle) * 16.0)
-		menu_camera.look_at(Vector3(0, 1.8, -2.0))
-		return
+	if game_state == "MENU" or game_state == "TRANSITION":
+		# Slow orbit around the clearing: campfire, fireflies and Mal0 waiting.
+		if game_state == "MENU":
+			menu_orbit_angle += delta * 0.16
+		var center := Vector3(1.2, 0.0, -7.8)
+		menu_camera.position = center + Vector3(cos(menu_orbit_angle) * 11.0, 4.6, sin(menu_orbit_angle) * 11.0)
+		menu_camera.look_at(Vector3(1.2, 1.5, -7.8))
+		if game_state == "MENU":
+			return
 
 	if game_state == "CUTSCENE":
 		cutscene_stage_timer += delta
@@ -876,10 +718,10 @@ func _process(delta: float) -> void:
 
 	elapsed_time += delta
 
-	# Guide beam pointing to nearest unlit relic (or portal)
+	# Guide beam pointing to Mal0's clearing
 	if guide_timer > 0.0:
 		guide_timer -= delta
-		var target := _get_nearest_objective()
+		var target := mal0_pos
 		var start := player.global_position + Vector3(0, 1.35, 0)
 		var dir := (target - start)
 		dir.y = 0.0
@@ -894,96 +736,15 @@ func _process(delta: float) -> void:
 	var prompt := ""
 	var ppos := player.global_position
 
-	# Crow interaction
-	if ppos.distance_to(crow_pos) < 3.4:
-		prompt = "[E] Falar com o Corvo Guia (revela proxima Reliquia)"
-		if Input.is_action_just_pressed("interact"):
-			_activate_guide_beam()
-
-	# Relic interaction
-	for r in relics:
-		if not r["activated"] and ppos.distance_to(r["pos"]) < 3.4:
-			prompt = "[E] Acender Reliquia de Luz"
-			if Input.is_action_just_pressed("interact"):
-				_activate_relic(r)
-			break
-
-	# Portal check
-	if portal_active and ppos.distance_to(portal_node.global_position) < 3.0:
-		game_state = "ENDED"
-		player.controls_enabled = false
-		for e in enemies:
-			e.active = false
-		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-		hud.show_end(true, "Voce acendeu todas as 5 Reliquias e escapou do Santuario da Nevoa!", elapsed_time)
-		return
-
-	# Danger level + heartbeat sound when chased
+	# Mal0 waits in the clearing; she never chases. Talk to her with [E].
 	var danger := 0
-	for e in enemies:
-		if e.state == "CHASE":
-			danger = 2
-			break
-		elif ppos.distance_to(e.global_position) < 18.0:
-			danger = max(danger, 1)
+	if mal0 != null:
+		var mal0_dist := ppos.distance_to(mal0.global_position)
+		if mal0_dist < 14.0:
+			danger = 1
+		if mal0_dist < 3.4:
+			prompt = "[E] Conversar com a Mal0"
+			if Input.is_action_just_pressed("interact"):
+				_start_dialogue()
 
-	if danger == 2:
-		heartbeat_timer -= delta
-		if heartbeat_timer <= 0.0:
-			heartbeat_timer = 0.85
-			if sfx_heartbeat != null and sfx_heartbeat.stream != null:
-				sfx_heartbeat.play()
-	else:
-		heartbeat_timer = 0.1
-
-	hud.update_hud(relics_activated, relics.size(), player.stamina, player.battery, danger, elapsed_time, prompt)
-
-func _activate_relic(r: Dictionary) -> void:
-	r["activated"] = true
-	relics_activated += 1
-	var cr: MeshInstance3D = r["crystal"]
-	var mat := cr.material_override as StandardMaterial3D
-	mat.albedo_color = Color(0.35, 0.95, 1.0)
-	mat.emission = Color(0.35, 0.95, 1.0)
-	mat.emission_energy_multiplier = 4.0
-
-	var beam: MeshInstance3D = r["beam"]
-	var bmat := beam.material_override as StandardMaterial3D
-	bmat.albedo_color = Color(0.30, 0.95, 1.0, 0.32)
-	bmat.emission = Color(0.30, 0.95, 1.0)
-
-	var light: OmniLight3D = r["light"]
-	light.light_color = Color(0.45, 0.95, 1.0)
-	light.light_energy = 4.2
-	light.omni_range = 20.0
-
-	# Repel nearby enemies in a burst of light
-	for e in enemies:
-		if e.global_position.distance_to(r["pos"]) < 24.0:
-			e.repel(6.0)
-
-	# Brighten valley slightly with each relic
-	world_env.environment.ambient_light_energy += 0.08
-
-	if relics_activated >= relics.size():
-		portal_active = true
-		portal_beam.visible = true
-		portal_light.light_energy = 5.5
-		_play_sfx("res://assets/sounds/portal_open.wav", -2.0)
-		hud.show_toast("TODAS AS 5 RELIQUIAS ACESAS! Corra para o Portal azul no centro!", 6.0)
-	else:
-		_play_sfx("res://assets/sounds/relic_activate.wav", -3.0)
-		hud.show_toast("Reliquia %d / %d acesa! Os guardioes recuaram com a luz." % [relics_activated, relics.size()], 3.5)
-
-func _get_nearest_objective() -> Vector3:
-	if portal_active:
-		return portal_node.global_position
-	var best := Vector3.ZERO
-	var best_d := 99999.0
-	for r in relics:
-		if not r["activated"]:
-			var d := player.global_position.distance_to(r["pos"])
-			if d < best_d:
-				best_d = d
-				best = r["pos"]
-	return best
+	hud.update_hud(0, 0, player.stamina, player.battery, danger, elapsed_time, prompt)

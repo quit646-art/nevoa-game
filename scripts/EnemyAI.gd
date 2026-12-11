@@ -22,6 +22,9 @@ var current_anim := ""
 var eye_light: OmniLight3D
 var player_ref: PlayerController
 var active := false
+var stationary := false
+var home_position := Vector3.ZERO
+var home_yaw := 0.0
 
 func setup(title: String, etype: String, model_paths: Array[String], target_height: float, pts: Array[Vector3], p_speed: float, c_speed: float, detect: float, flash_vuln: bool, glow_color: Color) -> void:
 	enemy_title = title
@@ -105,7 +108,21 @@ func _play_locomotion_anim(mode: String) -> void:
 			else:
 				play_anim("Close", 0.2)
 
+func set_stationary(pos: Vector3, yaw: float) -> void:
+	# NPC mode: stays at a fixed spot, never patrols/chases/flees.
+	# She only turns her body toward the player when they get close.
+	stationary = true
+	home_position = pos
+	home_yaw = yaw
+	global_position = pos
+	rotation = Vector3(0.0, yaw, 0.0)
+	velocity = Vector3.ZERO
+	state = "IDLE"
+	_play_locomotion_anim("IDLE")
+
 func repel(duration: float = 5.5) -> void:
+	if stationary:
+		return
 	state = "FLEE"
 	flee_timer = duration
 	flash_exposure = 0.0
@@ -117,6 +134,16 @@ func _physics_process(delta: float) -> void:
 	var to_player := player_ref.global_position - global_position
 	to_player.y = 0.0
 	var dist := to_player.length()
+
+	if stationary:
+		velocity = Vector3.ZERO
+		global_position = home_position
+		var target_yaw := home_yaw
+		if dist > 0.1 and dist < 9.0:
+			target_yaw = atan2(to_player.x, to_player.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, 2.2 * delta)
+		_play_locomotion_anim("IDLE")
+		return
 
 	if vulnerable_to_flashlight and player_ref.flashlight_on and dist < 15.0 and state != "FLEE":
 		var dir_from_player := (global_position - player_ref.global_position).normalized()

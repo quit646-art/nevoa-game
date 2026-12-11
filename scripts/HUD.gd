@@ -17,6 +17,7 @@ signal test_capture_alt_clicked
 signal skip_cutscene_clicked
 signal clothing_toggled(part: String, enabled: bool)
 signal clothing_all_toggled(enabled: bool)
+signal dialogue_choice(choice: String) # "next", "accept" or "refuse"
 
 var cloth_checks := {}
 
@@ -37,6 +38,16 @@ var lbl_timer: Label
 var bar_stamina: ProgressBar
 var bar_battery: ProgressBar
 
+var dialogue_panel: Control
+var lbl_dialogue_name: Label
+var lbl_dialogue_text: Label
+var btn_dialogue_next: Button
+var btn_dialogue_accept: Button
+var btn_dialogue_refuse: Button
+var transition_rect: ColorRect
+var lbl_transition: Label
+var objective_text := "OBJETIVO: ENCONTRE A MAL0 NA CLAREIRA"
+
 var lbl_end_title: Label
 var lbl_end_desc: Label
 var btn_bright: CheckButton
@@ -54,6 +65,8 @@ func _ready() -> void:
 	_build_pause_menu()
 	_build_end_screen()
 	_build_cutscene_overlay()
+	_build_dialogue()
+	_build_transition()
 	show_main_menu()
 
 func _process(delta: float) -> void:
@@ -115,7 +128,7 @@ func _build_main_menu() -> void:
 	v.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "A nevoa prendeu o vale. Mal0, HellBull e a Aranha patrulham a floresta.\nAcenda as 5 Reliquias de Luz para abrir o Portal e escapar.\nUse a lanterna (F) para afastar Mal0 e fale com o Corvo (E) para pistas."
+	sub.text = "A névoa prendeu o vale, mas a Mal0 não está mais caçando você.\nEla espera na clareira, ao lado da fogueira, só observando.\nSiga a trilha pela floresta e fale com ela (E)... se tiver coragem de aceitar o que ela propõe."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94))
@@ -147,7 +160,7 @@ func _build_hud() -> void:
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hud_panel)
 
-	var top_box := _make_panel(Color(0.06, 0.08, 0.12, 0.72), Vector2(300, 95))
+	var top_box := _make_panel(Color(0.06, 0.08, 0.12, 0.72), Vector2(390, 95))
 	top_box.position = Vector2(18, 18)
 	hud_panel.add_child(top_box)
 
@@ -156,8 +169,8 @@ func _build_hud() -> void:
 	top_box.add_child(tv)
 
 	lbl_relics = Label.new()
-	lbl_relics.text = "RELIQUIAS DE LUZ: 0 / 5"
-	lbl_relics.add_theme_font_size_override("font_size", 18)
+	lbl_relics.text = objective_text
+	lbl_relics.add_theme_font_size_override("font_size", 15)
 	lbl_relics.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
 	tv.add_child(lbl_relics)
 
@@ -327,15 +340,15 @@ func _build_pause_menu() -> void:
 	btn_bat.toggled.connect(func(on): emit_signal("inf_battery_toggled", on))
 	v.add_child(btn_bat)
 
-	var b_rev := _make_button("Mostrar Direcao da Proxima Reliquia", Color(0.32, 0.26, 0.52))
+	var b_rev := _make_button("Mostrar Direção da Mal0", Color(0.32, 0.26, 0.52))
 	b_rev.pressed.connect(func(): emit_signal("reveal_relic_clicked"))
 	v.add_child(b_rev)
 
-	var b_cap := _make_button("Testar Cena de Captura (Mal0)", Color(0.55, 0.22, 0.35))
+	var b_cap := _make_button("Testar Cena com a Mal0", Color(0.55, 0.22, 0.35))
 	b_cap.pressed.connect(func(): emit_signal("test_capture_clicked"))
 	v.add_child(b_cap)
 
-	var b_cap2 := _make_button("Testar Captura Alternativa (Mal0 - variante 2)", Color(0.45, 0.22, 0.50))
+	var b_cap2 := _make_button("Testar Cena Alternativa (Mal0 - variante 2)", Color(0.45, 0.22, 0.50))
 	b_cap2.pressed.connect(func(): emit_signal("test_capture_alt_clicked"))
 	v.add_child(b_cap2)
 
@@ -456,11 +469,134 @@ func _build_cutscene_overlay() -> void:
 	b_rst.pressed.connect(func(): emit_signal("restart_clicked"))
 	hb.add_child(b_rst)
 
+func _build_dialogue() -> void:
+	dialogue_panel = Control.new()
+	dialogue_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialogue_panel.visible = false
+	add_child(dialogue_panel)
+
+	var card := _make_panel(Color(0.05, 0.06, 0.10, 0.90), Vector2(760, 190))
+	card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	card.offset_left = -380
+	card.offset_right = 380
+	card.offset_top = -222
+	card.offset_bottom = -28
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	dialogue_panel.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	card.add_child(v)
+
+	lbl_dialogue_name = Label.new()
+	lbl_dialogue_name.text = "MAL0"
+	lbl_dialogue_name.add_theme_font_size_override("font_size", 19)
+	lbl_dialogue_name.add_theme_color_override("font_color", Color(1.0, 0.55, 0.62))
+	v.add_child(lbl_dialogue_name)
+
+	lbl_dialogue_text = Label.new()
+	lbl_dialogue_text.custom_minimum_size = Vector2(0, 62)
+	lbl_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_dialogue_text.add_theme_font_size_override("font_size", 18)
+	lbl_dialogue_text.add_theme_color_override("font_color", Color(0.94, 0.95, 0.98))
+	v.add_child(lbl_dialogue_text)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+
+	btn_dialogue_next = _make_button("Continuar  ▸", Color(0.20, 0.36, 0.55))
+	btn_dialogue_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_dialogue_next.pressed.connect(func(): emit_signal("dialogue_choice", "next"))
+	row.add_child(btn_dialogue_next)
+
+	btn_dialogue_accept = _make_button("Aceitar", Color(0.55, 0.20, 0.34))
+	btn_dialogue_accept.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_dialogue_accept.pressed.connect(func(): emit_signal("dialogue_choice", "accept"))
+	row.add_child(btn_dialogue_accept)
+
+	btn_dialogue_refuse = _make_button("Recusar agora", Color(0.24, 0.28, 0.36))
+	btn_dialogue_refuse.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_dialogue_refuse.pressed.connect(func(): emit_signal("dialogue_choice", "refuse"))
+	row.add_child(btn_dialogue_refuse)
+
+func show_dialogue(speaker: String, text: String, show_choices: bool) -> void:
+	dialogue_panel.visible = true
+	lbl_dialogue_name.text = speaker
+	lbl_dialogue_text.text = text
+	btn_dialogue_next.visible = not show_choices
+	btn_dialogue_accept.visible = show_choices
+	btn_dialogue_refuse.visible = show_choices
+	if show_choices:
+		btn_dialogue_accept.grab_focus()
+	else:
+		btn_dialogue_next.grab_focus()
+
+func hide_dialogue() -> void:
+	dialogue_panel.visible = false
+	get_viewport().gui_release_focus()
+
+func _build_transition() -> void:
+	# Full-screen fog fade used between menu / gameplay / dialogue / cutscene / end.
+	transition_rect = ColorRect.new()
+	transition_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	transition_rect.color = Color(0.04, 0.05, 0.09, 1.0)
+	transition_rect.modulate.a = 0.0
+	transition_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	transition_rect.visible = false
+	add_child(transition_rect)
+
+	lbl_transition = Label.new()
+	lbl_transition.set_anchors_preset(Control.PRESET_CENTER)
+	lbl_transition.offset_left = -340
+	lbl_transition.offset_right = 340
+	lbl_transition.offset_top = -28
+	lbl_transition.offset_bottom = 28
+	lbl_transition.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_transition.add_theme_font_size_override("font_size", 22)
+	lbl_transition.add_theme_color_override("font_color", Color(0.82, 0.88, 0.98))
+	lbl_transition.modulate.a = 0.0
+	transition_rect.add_child(lbl_transition)
+
+func fade_out(duration: float = 0.55, caption: String = "") -> void:
+	transition_rect.visible = true
+	transition_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	lbl_transition.text = caption
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(transition_rect, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if caption != "":
+		tw.tween_property(lbl_transition, "modulate:a", 1.0, duration * 0.8).set_delay(duration * 0.2)
+	await tw.finished
+
+func fade_in(duration: float = 0.65) -> void:
+	transition_rect.visible = true
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(transition_rect, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(lbl_transition, "modulate:a", 0.0, duration * 0.6)
+	await tw.finished
+	transition_rect.visible = false
+	transition_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl_transition.text = ""
+
+func cover_screen() -> void:
+	transition_rect.visible = true
+	transition_rect.modulate.a = 1.0
+	transition_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+
+func set_objective(text: String) -> void:
+	objective_text = text
+	if lbl_relics != null:
+		lbl_relics.text = text
+
 func show_cutscene(title: String) -> void:
 	menu_panel.visible = false
 	hud_panel.visible = false
 	pause_panel.visible = false
 	end_panel.visible = false
+	dialogue_panel.visible = false
 	cutscene_panel.visible = true
 	lbl_cutscene.text = title
 
@@ -475,6 +611,7 @@ func show_main_menu() -> void:
 	pause_panel.visible = false
 	end_panel.visible = false
 	cutscene_panel.visible = false
+	dialogue_panel.visible = false
 
 func show_gameplay() -> void:
 	menu_panel.visible = false
@@ -482,22 +619,27 @@ func show_gameplay() -> void:
 	pause_panel.visible = false
 	end_panel.visible = false
 	cutscene_panel.visible = false
+	dialogue_panel.visible = false
 
 func show_pause() -> void:
 	pause_panel.visible = true
 
-func show_end(won: bool, reason: String, elapsed: float) -> void:
+func show_end(won: bool, reason: String, elapsed: float, custom_title: String = "") -> void:
 	hud_panel.visible = false
 	pause_panel.visible = false
 	cutscene_panel.visible = false
+	dialogue_panel.visible = false
 	end_panel.visible = true
 	var mins := int(elapsed) / 60
 	var secs := int(elapsed) % 60
-	if won:
-		lbl_end_title.text = "SELO QUEBRADO — VOCE ESCAPOU!"
+	if custom_title != "":
+		lbl_end_title.text = custom_title
+		lbl_end_title.add_theme_color_override("font_color", Color(1.0, 0.62, 0.72))
+	elif won:
+		lbl_end_title.text = "SELO QUEBRADO — VOCÊ ESCAPOU!"
 		lbl_end_title.add_theme_color_override("font_color", Color(0.45, 0.96, 0.65))
 	else:
-		lbl_end_title.text = "VOCE FOI CAPTURADO"
+		lbl_end_title.text = "VOCÊ FOI CAPTURADO"
 		lbl_end_title.add_theme_color_override("font_color", Color(1.0, 0.42, 0.42))
 	lbl_end_desc.text = "%s\nTempo da tentativa: %02d:%02d" % [reason, mins, secs]
 
@@ -507,7 +649,10 @@ func show_toast(msg: String, duration: float = 3.5) -> void:
 	toast_timer = duration
 
 func update_hud(relics_done: int, relics_total: int, stamina: float, battery: float, danger_level: int, elapsed: float, prompt: String) -> void:
-	lbl_relics.text = "RELIQUIAS DE LUZ: %d / %d" % [relics_done, relics_total]
+	if relics_total > 0:
+		lbl_relics.text = "RELÍQUIAS DE LUZ: %d / %d" % [relics_done, relics_total]
+	else:
+		lbl_relics.text = objective_text
 	bar_stamina.value = stamina
 	bar_battery.value = battery
 	var mins := int(elapsed) / 60
@@ -518,10 +663,10 @@ func update_hud(relics_done: int, relics_total: int, stamina: float, battery: fl
 		lbl_status.text = "STATUS: PERSEGUIDO!"
 		lbl_status.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 	elif danger_level == 1:
-		lbl_status.text = "STATUS: ALGO POR PERTO..."
-		lbl_status.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35))
+		lbl_status.text = "STATUS: ELA ESTÁ POR PERTO..."
+		lbl_status.add_theme_color_override("font_color", Color(1.0, 0.72, 0.78))
 	else:
-		lbl_status.text = "STATUS: SEGURO"
+		lbl_status.text = "STATUS: FLORESTA CALMA"
 		lbl_status.add_theme_color_override("font_color", Color(0.45, 0.95, 0.60))
 
 	lbl_prompt.visible = prompt != ""
