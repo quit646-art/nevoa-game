@@ -2,8 +2,9 @@
 setlocal
 cd /d "%~dp0"
 set "GODOT="
+echo Procurando o Godot 4.3...
 
-rem 1) Layout original: pasta Godot4 ao lado da pasta do projeto
+rem Layout original: pasta Godot4 ao lado da pasta do projeto
 call :try "%~dp0..\Godot4\Godot_v4.3-stable_win64.exe"
 call :try "%~dp0Godot4\Godot_v4.3-stable_win64.exe"
 call :try "%USERPROFILE%\Desktop\Godot4\Godot_v4.3-stable_win64.exe"
@@ -11,14 +12,15 @@ call :try "%USERPROFILE%\Documents\Godot4\Godot_v4.3-stable_win64.exe"
 call :try "%USERPROFILE%\Downloads\Godot4\Godot_v4.3-stable_win64.exe"
 call :try "C:\Godot4\Godot_v4.3-stable_win64.exe"
 
-rem 2) Procura em subpastas dos locais mais comuns
-call :search "%USERPROFILE%\Desktop"
-call :search "%USERPROFILE%\Documents"
-call :search "%USERPROFILE%\Downloads"
+rem Busca rapida (so um nivel de pastas, sem varrer o PC inteiro)
+call :search_shallow "%~dp0.."
+call :search_shallow "%USERPROFILE%\Desktop"
+call :search_shallow "%USERPROFILE%\Documents"
+call :search_shallow "%USERPROFILE%\Downloads"
 
 if not defined GODOT (
     echo.
-    echo Nao encontrei o Godot 4.3 neste PC.
+    echo Nao encontrei o Godot 4.3 nos locais comuns.
     echo.
     echo Opcao 1: coloque a pasta do projeto ao lado da pasta Godot4,
     echo          ou seja, as duas dentro da mesma pasta, e tente de novo.
@@ -29,6 +31,8 @@ if not defined GODOT (
     exit /b 1
 )
 
+echo Encontrei: "%GODOT%"
+echo Abrindo o jogo...
 start "" "%GODOT%" --editor --path "%~dp0."
 exit /b 0
 
@@ -36,8 +40,9 @@ exit /b 0
 if not defined GODOT if exist "%~1" set "GODOT=%~1"
 goto :eof
 
-:search
+:search_shallow
 if defined GODOT goto :eof
 if not exist "%~1" goto :eof
-for /f "delims=" %%F in ('dir /s /b "%~1\Godot_v4.3-stable_win64.exe" 2^>nul') do if not defined GODOT set "GODOT=%%F"
+for /f "delims=" %%D in ('dir /b /ad "%~1\Godot*" 2^>nul') do call :try "%~1\%%D\Godot_v4.3-stable_win64.exe"
+for /f "delims=" %%D in ('dir /b /ad "%~1" 2^>nul') do call :try "%~1\%%D\Godot4\Godot_v4.3-stable_win64.exe"
 goto :eof
