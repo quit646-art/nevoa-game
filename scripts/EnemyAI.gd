@@ -25,7 +25,7 @@ var active := false
 var stationary := false
 var home_position := Vector3.ZERO
 var home_yaw := 0.0
-var pose_modifier: ProceduralPose
+var pose_modifier # ProceduralPose (preloaded below)
 var main_model: Node3D
 
 func setup(title: String, etype: String, model_paths: Array[String], target_height: float, pts: Array[Vector3], p_speed: float, c_speed: float, detect: float, flash_vuln: bool, glow_color: Color) -> void:
@@ -71,7 +71,7 @@ func setup(title: String, etype: String, model_paths: Array[String], target_heig
 	# Procedural pose layer (sway/lean/tail, and HellBull's female shape).
 	var skel := AssetHelper.find_skeleton(main_model)
 	if skel != null:
-		pose_modifier = ProceduralPose.new()
+		pose_modifier = preload("res://scripts/ProceduralPose.gd").new()
 		pose_modifier.setup(skel, false)
 	_play_locomotion_anim("PATROL")
 

@@ -27,7 +27,7 @@ var body_visual: Node3D
 var rat_body_shader_mat: ShaderMaterial
 var cloth_parts := {} # part name -> Array of MeshInstance3D (top, bottom, hat, gloves, shoes, hair)
 var anim_player: AnimationPlayer
-var pose_modifier: ProceduralPose
+var pose_modifier # ProceduralPose (preloaded below)
 var current_anim := ""
 var cam_yaw := 0.0
 var cam_pitch := -0.22
@@ -77,7 +77,7 @@ func _ready() -> void:
 	var rat_skel := AssetHelper.find_skeleton(rat)
 	if rat_skel != null:
 		SoftBones.new().setup(rat_skel)
-		pose_modifier = ProceduralPose.new()
+		pose_modifier = preload("res://scripts/ProceduralPose.gd").new()
 		pose_modifier.setup(rat_skel, false)
 		pose_modifier.phase = 0.6
 
