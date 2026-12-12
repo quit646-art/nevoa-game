@@ -3,7 +3,7 @@
 Jogo 3D em Godot 4.3. Ninguém persegue mais o jogador: a **Mal0** espera
 parada na clareira da floresta animada (árvores e flores balançando,
 vaga-lumes, folhas caindo, fogueira tremulando, lua e estrelas), e a
-**Moo0** (vaquinha futa no estilo da Mal0, pelo manchado, chifres curvos e sininho dourado) espera no canto dela, no caminho a oeste.
+**Moo0** (vaquinha futa no estilo da Mal0, olhos dourados, chifres curvos e sininho dourado) espera no canto dela, no caminho a oeste.
 Cada uma tem seu anel brilhante no chão, seu diálogo e sua cena.
 
 ## Como jogar

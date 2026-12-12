@@ -30,6 +30,7 @@ var main_model: Node3D
 var skeleton_ref: Skeleton3D
 var bell_collar: MeshInstance3D
 var bell: MeshInstance3D
+var horns_prop: Node3D
 var bell_time := 0.0
 var grab_target_l: Node3D
 var grab_target_r: Node3D
@@ -123,68 +124,72 @@ func _play_locomotion_anim(mode: String) -> void:
 
 func set_moo0_style() -> void:
 	# Moo0 is built on the Mal0 model itself (same art style, same rig,
-	# integrated breasts and futa anatomy, no clothes), reskinned as a
-	# black-and-white spotted cow with curved horns (attached part) and a
-	# golden bell collar. No added sphere meshes anywhere.
+	# integrated breasts and futa anatomy, no clothes). She keeps the
+	# original body texture with a warm tint and golden eyes; her cow
+	# identity comes from real curved horns placed on her head and the
+	# golden bell collar. No procedural skin texture, no floating parts.
 	if pose_modifier != null:
 		pose_modifier.phase = 1.3
-	_apply_spotted_skin()
+	_apply_moo0_tint()
+	_build_horns()
 	_build_bell()
 
-func _spotted_material() -> StandardMaterial3D:
-	var nz := FastNoiseLite.new()
-	nz.noise_type = FastNoiseLite.TYPE_CELLULAR
-	nz.frequency = 0.055
-	nz.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
-	var ramp := Gradient.new()
-	ramp.colors = PackedColorArray([Color(0.08, 0.08, 0.10), Color(0.08, 0.08, 0.10), Color(0.96, 0.94, 0.90), Color(0.96, 0.94, 0.90)])
-	ramp.offsets = PackedFloat32Array([0.0, 0.46, 0.54, 1.0])
-	var ntex := NoiseTexture2D.new()
-	ntex.noise = nz
-	ntex.width = 512
-	ntex.height = 512
-	ntex.seamless = true
-	ntex.color_ramp = ramp
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ntex
-	mat.uv1_scale = Vector3(2.5, 2.5, 1.0)
-	mat.roughness = 0.62
-	return mat
-
-func _apply_spotted_skin() -> void:
+func _apply_moo0_tint() -> void:
 	if main_model == null:
 		return
-	var spotted := _spotted_material()
-	var horn_mat := StandardMaterial3D.new()
-	horn_mat.albedo_color = Color(0.88, 0.80, 0.66)
-	horn_mat.roughness = 0.42
 	var meshes: Array = []
 	_collect_meshes(main_model, meshes)
-	for i in range(meshes.size()):
-		var mi: MeshInstance3D = meshes[i]
-		if i == 0:
-			# Body surface gets the spotted cow skin; eyes stay emissive,
-			# tinted golden like the preview.
-			mi.set_surface_override_material(0, spotted)
-			if mi.mesh != null and mi.mesh.get_surface_count() > 1:
-				var eye_mat := StandardMaterial3D.new()
-				eye_mat.albedo_color = Color(1.0, 0.72, 0.20)
-				eye_mat.emission_enabled = true
-				eye_mat.emission = Color(1.0, 0.62, 0.12)
-				eye_mat.emission_energy_multiplier = 2.4
-				eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				mi.set_surface_override_material(1, eye_mat)
-		else:
-			# Attached horns: clean cream material.
-			if mi.mesh != null:
-				for surf in range(mi.mesh.get_surface_count()):
-					mi.set_surface_override_material(surf, horn_mat)
+	if meshes.is_empty():
+		return
+	var mi: MeshInstance3D = meshes[0]
+	if mi.mesh == null:
+		return
+	var orig := mi.mesh.surface_get_material(0) as StandardMaterial3D
+	if orig != null:
+		var tinted := orig.duplicate() as StandardMaterial3D
+		tinted.albedo_color = Color(1.14, 1.03, 0.92)
+		tinted.roughness = 0.60
+		mi.set_surface_override_material(0, tinted)
+	if mi.mesh.get_surface_count() > 1:
+		var eye_mat := StandardMaterial3D.new()
+		eye_mat.albedo_color = Color(1.0, 0.72, 0.20)
+		eye_mat.emission_enabled = true
+		eye_mat.emission = Color(1.0, 0.62, 0.12)
+		eye_mat.emission_energy_multiplier = 2.4
+		eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mi.set_surface_override_material(1, eye_mat)
 
 func _collect_meshes(n: Node, out: Array) -> void:
 	if n is MeshInstance3D:
 		out.append(n)
 	for c in n.get_children():
 		_collect_meshes(c, out)
+
+func _build_horns() -> void:
+	if horns_prop != null:
+		return
+	# Real horn mesh as a prop, positioned on her head every frame.
+	# (Attaching it as a skinned part put it in the wrong place/scale.)
+	horns_prop = AssetHelper.load_normalized_glb("res://assets/characters/HellbullHorns.glb", 0.58, 0.0)
+	var meshes: Array = []
+	_collect_meshes(horns_prop, meshes)
+	var horn_mat := StandardMaterial3D.new()
+	horn_mat.albedo_color = Color(0.88, 0.80, 0.66)
+	horn_mat.roughness = 0.42
+	for mi in meshes:
+		if mi.mesh != null:
+			for surf in range(mi.mesh.get_surface_count()):
+				mi.set_surface_override_material(surf, horn_mat)
+	add_child(horns_prop)
+	_update_horns()
+
+func _update_horns() -> void:
+	if horns_prop == null:
+		return
+	var fwd := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	var head := _bone_world_pos("Head")
+	horns_prop.global_position = head + Vector3(0, 0.24, 0) - fwd * 0.03
+	horns_prop.rotation = Vector3(-0.06, rotation.y, 0.0)
 
 func _gold_material() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -198,8 +203,8 @@ func _build_bell() -> void:
 		return
 	bell_collar = MeshInstance3D.new()
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.155
-	tm.outer_radius = 0.195
+	tm.inner_radius = 0.125
+	tm.outer_radius = 0.155
 	tm.rings = 32
 	tm.ring_segments = 10
 	bell_collar.mesh = tm
@@ -207,8 +212,8 @@ func _build_bell() -> void:
 	add_child(bell_collar)
 	bell = MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.095
-	sm.height = 0.19
+	sm.radius = 0.062
+	sm.height = 0.124
 	sm.radial_segments = 24
 	sm.rings = 16
 	bell.mesh = sm
@@ -234,11 +239,12 @@ func _update_bell(delta: float) -> void:
 	bell_collar.global_position = neck + Vector3(0, 0.03, 0)
 	bell_collar.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 	var swing := sin(bell_time * 2.4) * 0.03
-	bell.global_position = neck + fwd * 0.23 + Vector3(0, -0.17 + swing, 0)
+	bell.global_position = neck + fwd * 0.19 + Vector3(0, -0.13 + swing, 0)
 	bell.rotation = Vector3(swing * 2.0, rotation.y, swing * 1.5)
 
 func _process(delta: float) -> void:
 	_update_bell(delta)
+	_update_horns()
 	if grab_active and pose_modifier != null and grab_target_l != null and grab_target_r != null:
 		pose_modifier.grab_target_l = grab_target_l.global_position
 		pose_modifier.grab_target_r = grab_target_r.global_position

@@ -214,15 +214,12 @@ func _build_enemies() -> void:
 
 	# Moo0 waits at her own spot, west branch. She replaces the old
 	# Moo0 entirely: built on the Mal0 model (same art style, futa, no
-	# clothes), spotted cow skin, curved horns and a golden bell.
+	# clothes), warm tint, golden eyes, curved horns and a golden bell.
 	moo0 = EnemyAI.new()
 	add_child(moo0)
 	moo0.setup(
 		"Moo0", "moo0",
-		[
-			"res://assets/characters/MalO.glb",
-			"res://assets/characters/HellbullHorns.glb",
-		],
+		["res://assets/characters/MalO.glb"],
 		2.35,
 		[moo0_pos],
 		0.0, 0.0, 0.0, false, Color(1.0, 0.72, 0.25)
