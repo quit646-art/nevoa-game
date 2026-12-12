@@ -4,7 +4,7 @@ extends CharacterBody3D
 signal player_caught(enemy: EnemyAI)
 
 @export var enemy_title := "Mal0"
-@export var enemy_type := "mal0" # mal0, hellbull, spider
+@export var enemy_type := "mal0" # mal0, moo0, spider
 @export var patrol_speed := 3.4
 @export var chase_speed := 6.8
 @export var base_detect_range := 16.5
@@ -28,14 +28,12 @@ var home_yaw := 0.0
 var pose_modifier # ProceduralPose (preloaded below)
 var main_model: Node3D
 var skeleton_ref: Skeleton3D
-var breast_l: MeshInstance3D
-var breast_r: MeshInstance3D
-var nipple_l: MeshInstance3D
-var nipple_r: MeshInstance3D
+var bell_collar: MeshInstance3D
+var bell: MeshInstance3D
+var bell_time := 0.0
 var grab_target_l: Node3D
 var grab_target_r: Node3D
 var grab_active := false
-var breast_bounce := 0.0
 
 func setup(title: String, etype: String, model_paths: Array[String], target_height: float, pts: Array[Vector3], p_speed: float, c_speed: float, detect: float, flash_vuln: bool, glow_color: Color) -> void:
 	enemy_title = title
@@ -60,7 +58,7 @@ func setup(title: String, etype: String, model_paths: Array[String], target_heig
 	visual_root = Node3D.new()
 	add_child(visual_root)
 
-	if etype == "mal0":
+	if etype == "mal0" or etype == "moo0":
 		# Keep exact same scale (1.15) and UE origin (0,0,0) as Rat for 1:1 paired capture animations
 		main_model = AssetHelper.load_raw_glb(model_paths[0], 1.15, 0.0)
 	else:
@@ -77,7 +75,7 @@ func setup(title: String, etype: String, model_paths: Array[String], target_heig
 		"CatchMale3", "CatchMale4"
 	], ["Catch5", "CatchMale1", "CatchMale2", "CatchMaleFinish"])
 
-	# Procedural pose layer (sway/lean/tail, and HellBull's female shape).
+	# Procedural pose layer (sway/lean/tail, and Moo0's female shape).
 	var skel := AssetHelper.find_skeleton(main_model)
 	skeleton_ref = skel
 	if skel != null:
@@ -114,94 +112,133 @@ func _play_locomotion_anim(mode: String) -> void:
 				play_anim("Walk", 0.2)
 			else:
 				play_anim("Idle", 0.2)
-		"hellbull":
-			if mode == "CHASE" or mode == "NEAR":
-				play_anim("IdleNear", 0.25)
-			else:
-				play_anim("Idle", 0.25)
+		"moo0":
+			# Same rig/animations as Mal0 (she is built on that model).
+			play_anim("Idle", 0.25)
 		"spider":
 			if mode == "CHASE":
 				play_anim("Open", 0.15)
 			else:
 				play_anim("Close", 0.2)
 
-func set_feminine() -> void:
-	# Futa female HellBull: slimmer silhouette + bone-shape layer + real
-	# breast meshes (the male mesh has no vertices on the Boob bones, so
-	# bone scaling alone cannot create breasts).
-	if visual_root != null:
-		visual_root.scale = Vector3(0.93, 0.99, 0.95)
+func set_moo0_style() -> void:
+	# Moo0 is built on the Mal0 model itself (same art style, same rig,
+	# integrated breasts and futa anatomy, no clothes), reskinned as a
+	# black-and-white spotted cow with curved horns (attached part) and a
+	# golden bell collar. No added sphere meshes anywhere.
 	if pose_modifier != null:
-		pose_modifier.feminize = true
 		pose_modifier.phase = 1.3
-	_build_breasts()
+	_apply_spotted_skin()
+	_build_bell()
 
-func _make_breast() -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
+func _spotted_material() -> StandardMaterial3D:
+	var nz := FastNoiseLite.new()
+	nz.noise_type = FastNoiseLite.TYPE_CELLULAR
+	nz.frequency = 0.055
+	nz.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(0.08, 0.08, 0.10), Color(0.08, 0.08, 0.10), Color(0.96, 0.94, 0.90), Color(0.96, 0.94, 0.90)])
+	ramp.offsets = PackedFloat32Array([0.0, 0.46, 0.54, 1.0])
+	var ntex := NoiseTexture2D.new()
+	ntex.noise = nz
+	ntex.width = 512
+	ntex.height = 512
+	ntex.seamless = true
+	ntex.color_ramp = ramp
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ntex
+	mat.uv1_scale = Vector3(2.5, 2.5, 1.0)
+	mat.roughness = 0.62
+	return mat
+
+func _apply_spotted_skin() -> void:
+	if main_model == null:
+		return
+	var spotted := _spotted_material()
+	var horn_mat := StandardMaterial3D.new()
+	horn_mat.albedo_color = Color(0.88, 0.80, 0.66)
+	horn_mat.roughness = 0.42
+	var meshes: Array = []
+	_collect_meshes(main_model, meshes)
+	for i in range(meshes.size()):
+		var mi: MeshInstance3D = meshes[i]
+		if i == 0:
+			# Body surface gets the spotted cow skin; eyes stay emissive,
+			# tinted golden like the preview.
+			mi.set_surface_override_material(0, spotted)
+			if mi.mesh != null and mi.mesh.get_surface_count() > 1:
+				var eye_mat := StandardMaterial3D.new()
+				eye_mat.albedo_color = Color(1.0, 0.72, 0.20)
+				eye_mat.emission_enabled = true
+				eye_mat.emission = Color(1.0, 0.62, 0.12)
+				eye_mat.emission_energy_multiplier = 2.4
+				eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mi.set_surface_override_material(1, eye_mat)
+		else:
+			# Attached horns: clean cream material.
+			if mi.mesh != null:
+				for surf in range(mi.mesh.get_surface_count()):
+					mi.set_surface_override_material(surf, horn_mat)
+
+func _collect_meshes(n: Node, out: Array) -> void:
+	if n is MeshInstance3D:
+		out.append(n)
+	for c in n.get_children():
+		_collect_meshes(c, out)
+
+func _gold_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.72, 0.22)
+	mat.metallic = 0.85
+	mat.roughness = 0.28
+	return mat
+
+func _build_bell() -> void:
+	if bell != null:
+		return
+	bell_collar = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.155
+	tm.outer_radius = 0.195
+	tm.rings = 32
+	tm.ring_segments = 10
+	bell_collar.mesh = tm
+	bell_collar.material_override = _gold_material()
+	add_child(bell_collar)
+	bell = MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.165
-	sm.height = 0.33
+	sm.radius = 0.095
+	sm.height = 0.19
 	sm.radial_segments = 24
 	sm.rings = 16
-	mi.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.86, 0.56, 0.48)
-	mat.roughness = 0.52
-	mi.material_override = mat
-	mi.scale = Vector3(0.95, 1.12, 1.28)
-	add_child(mi)
-	return mi
-
-func _make_nipple() -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.035
-	sm.height = 0.07
-	mi.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.62, 0.30, 0.30)
-	mat.roughness = 0.45
-	mi.material_override = mat
-	mi.scale = Vector3(1.0, 1.0, 1.5)
-	add_child(mi)
-	return mi
-
-func _build_breasts() -> void:
-	if breast_l != null:
-		return
-	breast_l = _make_breast()
-	breast_r = _make_breast()
-	nipple_l = _make_nipple()
-	nipple_r = _make_nipple()
-	_update_breasts(0.0)
+	bell.mesh = sm
+	bell.material_override = _gold_material()
+	bell.scale = Vector3(1.0, 1.18, 1.0)
+	add_child(bell)
+	_update_bell(0.0)
 
 func _bone_world_pos(bone_name: String) -> Vector3:
 	if skeleton_ref == null:
-		return global_position + Vector3(0, 1.6, 0)
+		return global_position + Vector3(0, 1.9, 0)
 	var idx := skeleton_ref.find_bone(bone_name)
 	if idx == -1:
-		return global_position + Vector3(0, 1.6, 0)
+		return global_position + Vector3(0, 1.9, 0)
 	return skeleton_ref.to_global(skeleton_ref.get_bone_global_pose(idx).origin)
 
-func _update_breasts(delta: float) -> void:
-	if breast_l == null:
+func _update_bell(delta: float) -> void:
+	if bell == null:
 		return
-	breast_bounce += delta * 5.2
+	bell_time += delta
 	var fwd := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
-	var bounce := sin(breast_bounce) * 0.012
-	for pair in [[breast_l, nipple_l, "Boob_L_001"], [breast_r, nipple_r, "Boob_R_001"]]:
-		var breast: MeshInstance3D = pair[0]
-		var nipple: MeshInstance3D = pair[1]
-		var base := _bone_world_pos(pair[2])
-		# Boob bones sit inside the chest; push the mesh out to the surface.
-		var center := base + fwd * 0.17 + Vector3(0, -0.06 + bounce, 0)
-		breast.global_position = center
-		breast.rotation = Vector3(0.18, rotation.y, 0.0)
-		nipple.global_position = center + fwd * 0.20 + Vector3(0, -0.045, 0)
-		nipple.rotation = Vector3(0.18, rotation.y, 0.0)
+	var neck := _bone_world_pos("Neck")
+	bell_collar.global_position = neck + Vector3(0, 0.03, 0)
+	bell_collar.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	var swing := sin(bell_time * 2.4) * 0.03
+	bell.global_position = neck + fwd * 0.23 + Vector3(0, -0.17 + swing, 0)
+	bell.rotation = Vector3(swing * 2.0, rotation.y, swing * 1.5)
 
 func _process(delta: float) -> void:
-	_update_breasts(delta)
+	_update_bell(delta)
 	if grab_active and pose_modifier != null and grab_target_l != null and grab_target_r != null:
 		pose_modifier.grab_target_l = grab_target_l.global_position
 		pose_modifier.grab_target_r = grab_target_r.global_position

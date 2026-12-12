@@ -5,7 +5,7 @@ extends Node3D
 const CLEARING_CENTER := Vector3(0.0, 0.0, -6.0)
 const FIRE_POS := Vector3(3.4, 0.0, -7.6)
 const MAL0_POS := Vector3(0.6, 0.0, -9.0) # where Mal0 stands waiting
-const HELLBULL_POS := Vector3(-13.0, 0.0, 3.5) # HellBull's own spot, west branch
+const MOO0_POS := Vector3(-13.0, 0.0, 3.5) # Moo0's own spot, west branch
 
 var sway_items: Array = [] # {node, phase, amp, yaw, speed}
 var fire_light: OmniLight3D
@@ -25,7 +25,7 @@ func build(owner_gm: Node3D) -> void:
 	_build_trees_and_props()
 	_build_campfire()
 	_build_mal0_spot()
-	_build_hellbull_spot()
+	_build_moo0_spot()
 	_build_path_lanterns()
 	_build_sky_props()
 	_build_fireflies()
@@ -137,7 +137,7 @@ func _build_trees_and_props() -> void:
 			continue
 		if abs(p.x) < 4.0 and p.z > -4.0 and p.z < 14.0:
 			continue
-		if p.distance_to(HELLBULL_POS) < 8.5:
+		if p.distance_to(MOO0_POS) < 8.5:
 			continue
 		if p.z > 1.0 and p.z < 6.5 and p.x < 1.0 and p.x > -16.0:
 			continue
@@ -166,7 +166,7 @@ func _build_trees_and_props() -> void:
 		var sp := Vector3(cos(ang3) * dist3, 0, sin(ang3) * dist3)
 		if abs(sp.x) < 1.6 and sp.z > -4.0 and sp.z < 13.0:
 			continue
-		if sp.distance_to(FIRE_POS) < 2.2 or sp.distance_to(CLEARING_CENTER) < 1.8 or sp.distance_to(MAL0_POS) < 2.4 or sp.distance_to(HELLBULL_POS) < 2.8:
+		if sp.distance_to(FIRE_POS) < 2.2 or sp.distance_to(CLEARING_CENTER) < 1.8 or sp.distance_to(MAL0_POS) < 2.4 or sp.distance_to(MOO0_POS) < 2.8:
 			continue
 		var d: Array = small[i % small.size()]
 		var yaw3 := rng.randf_range(0.0, TAU)
@@ -313,8 +313,8 @@ func _make_spot_ring(pos: Vector3, col: Color) -> Array:
 	add_child(ring)
 	return [ring, mat]
 
-func _build_hellbull_spot() -> void:
-	# HellBull's corner: amber ring, dirt patch, lanterns, logs and rocks,
+func _build_moo0_spot() -> void:
+	# Moo0's corner: amber ring, dirt patch, lanterns, logs and rocks,
 	# at the end of a branch path heading west from the main trail.
 	var dirt := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -326,7 +326,7 @@ func _build_hellbull_spot() -> void:
 	d_mat.albedo_color = Color(0.32, 0.24, 0.15)
 	d_mat.roughness = 0.97
 	dirt.material_override = d_mat
-	dirt.position = HELLBULL_POS + Vector3(0, 0.02, 0)
+	dirt.position = MOO0_POS + Vector3(0, 0.02, 0)
 	add_child(dirt)
 
 	# Branch path from the main trail to her spot.
@@ -344,7 +344,7 @@ func _build_hellbull_spot() -> void:
 		seg.rotation.y = cos(float(i) * 0.8) * 0.22
 		add_child(seg)
 
-	var made := _make_spot_ring(HELLBULL_POS, Color(1.0, 0.62, 0.25))
+	var made := _make_spot_ring(MOO0_POS, Color(1.0, 0.62, 0.25))
 	hell_ring = made[0]
 	hell_mat = made[1]
 
@@ -361,21 +361,21 @@ func _build_hellbull_spot() -> void:
 		m.emission = Color(1.0, 0.60, 0.22)
 		m.emission_energy_multiplier = 2.2
 		shroom.material_override = m
-		shroom.position = HELLBULL_POS + Vector3(cos(a) * 2.05, 0.08, sin(a) * 2.05)
+		shroom.position = MOO0_POS + Vector3(cos(a) * 2.05, 0.08, sin(a) * 2.05)
 		add_child(shroom)
 
 	# Seat logs and rocks around her.
 	var seat := AssetHelper.load_normalized_glb("res://assets/env/TreeLog.glb", 0.65, 25.0)
-	seat.position = HELLBULL_POS + Vector3(2.9, 0, 1.6)
+	seat.position = MOO0_POS + Vector3(2.9, 0, 1.6)
 	add_child(seat)
 	for i in range(4):
 		var a2 := (TAU / 4.0) * i + 0.7
 		var rock := AssetHelper.load_normalized_glb("res://assets/env/Rock3.glb", 0.9, i * 80.0)
-		rock.position = HELLBULL_POS + Vector3(cos(a2) * 3.6, 0, sin(a2) * 3.6)
+		rock.position = MOO0_POS + Vector3(cos(a2) * 3.6, 0, sin(a2) * 3.6)
 		add_child(rock)
 
-	_add_lantern(HELLBULL_POS + Vector3(2.4, 0, -2.2), true)
-	_add_lantern(HELLBULL_POS + Vector3(-2.6, 0, 2.0), false)
+	_add_lantern(MOO0_POS + Vector3(2.4, 0, -2.2), true)
+	_add_lantern(MOO0_POS + Vector3(-2.6, 0, 2.0), false)
 
 func _add_lantern(pos: Vector3, with_light: bool) -> void:
 	var lantern := AssetHelper.load_normalized_glb("res://assets/env/Lantern.glb", 1.55, randf() * 360.0)

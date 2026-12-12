@@ -8,8 +8,8 @@ var hud: GameHUD
 var forest_map: ForestMap
 var mal0: EnemyAI
 var mal0_pos := ForestMap.MAL0_POS
-var hellbull: EnemyAI
-var hellbull_pos := ForestMap.HELLBULL_POS
+var moo0: EnemyAI
+var moo0_pos := ForestMap.MOO0_POS
 var dialogue_step := 0
 var dialogue_npc: EnemyAI
 var dialogue_lines: Array = []
@@ -212,25 +212,25 @@ func _build_enemies() -> void:
 	mal0.set_stationary(mal0_pos, 0.0) # facing the path (+Z), toward arrivals
 	enemies.append(mal0)
 
-	# HellBull (female version) waits at her own spot, west branch.
-	# Same deal: standing still, turns to face whoever approaches.
-	hellbull = EnemyAI.new()
-	add_child(hellbull)
-	hellbull.setup(
-		"HellBull", "hellbull",
+	# Moo0 waits at her own spot, west branch. She replaces the old
+	# Moo0 entirely: built on the Mal0 model (same art style, futa, no
+	# clothes), spotted cow skin, curved horns and a golden bell.
+	moo0 = EnemyAI.new()
+	add_child(moo0)
+	moo0.setup(
+		"Moo0", "moo0",
 		[
-			"res://assets/characters/HellbullBodyMale.glb",
-			"res://assets/characters/HellbullHead.glb",
+			"res://assets/characters/MalO.glb",
 			"res://assets/characters/HellbullHorns.glb",
 		],
-		2.72,
-		[hellbull_pos],
-		0.0, 0.0, 0.0, false, Color(1.0, 0.62, 0.25)
+		2.35,
+		[moo0_pos],
+		0.0, 0.0, 0.0, false, Color(1.0, 0.72, 0.25)
 	)
-	hellbull.player_ref = player
-	hellbull.set_feminine()
-	hellbull.set_stationary(hellbull_pos, PI * 0.5) # facing east, toward the trail
-	enemies.append(hellbull)
+	moo0.player_ref = player
+	moo0.set_moo0_style()
+	moo0.set_stationary(moo0_pos, PI * 0.5) # facing east, toward the trail
+	enemies.append(moo0)
 
 func _build_menu_camera() -> void:
 	menu_camera = Camera3D.new()
@@ -356,13 +356,13 @@ func _start_game() -> void:
 	for e in enemies:
 		e.active = true
 	hud.show_gameplay()
-	hud.set_objective("OBJETIVO: FALE COM A MAL0 OU COM A HELLBULL")
+	hud.set_objective("OBJETIVO: FALE COM A MAL0 OU COM A MOO0")
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	await hud.fade_in(0.7)
 	player.controls_enabled = true
 	game_state = "PLAYING"
 	is_transitioning = false
-	hud.show_toast("Siga a trilha: a Mal0 espera na clareira e a HellBull no caminho a oeste [E].", 5.0)
+	hud.show_toast("Siga a trilha: a Mal0 espera na clareira e a Moo0 no caminho a oeste [E].", 5.0)
 
 func _pause_game() -> void:
 	game_state = "PAUSED"
@@ -401,13 +401,13 @@ const MAL0_LINES := [
 const MAL0_REFUSED := "Hm. Recusando... ou só querendo que eu insista mais um pouco? Tudo bem. Estarei aqui, esperando você criar coragem."
 const MAL0_AGAIN := "Voltou. Eu sabia que voltaria. Então... vai aceitar dessa vez, ou vai continuar só me olhando?"
 
-const HELLBULL_LINES := [
-	"Você veio até o meu canto da floresta... Corajoso. A Mal0 fica com a fogueira, eu fico com quem tem coragem de chegar perto de mim.",
-	"Olha só para você, tentando não encarar. Eu percebo tudo, inclusive esse coração acelerado aí.",
-	"Se aceitar, eu te mostro que força também sabe ser carinhosa... do meu jeito. Vem, sem medo. Eu não mordo. Quase nunca.",
+const MOO0_LINES := [
+	"Você ouviu meu sininho e veio mesmo assim... Corajoso. A Mal0 fica com a fogueira, eu fico com quem tem coragem de chegar perto de mim.",
+	"Olha só para você, tentando não encarar. Não adianta, eu percebo tudo. Inclusive esse coração acelerado aí, batendo no ritmo do meu sino.",
+	"Se aceitar, eu te pego no colo e te mostro como uma vaquinha dessas cuida de quem ela quer. Vem, sem medo. Eu não mordo. Quase nunca.",
 ]
-const HELLBULL_REFUSED := "Hm, fugindo de mim? Tudo bem, a grandona aqui sabe esperar. Mas não demora muito, ou eu vou ficar entediada."
-const HELLBULL_AGAIN := "Voltou para mim. Sabia que a curiosidade ia vencer. Então, vai aceitar dessa vez?"
+const MOO0_REFUSED := "Hm, fugindo de mim? Tudo bem, meu sininho vai continuar tocando aqui até você voltar. Mas não demora muito, ou eu vou ficar entediada."
+const MOO0_AGAIN := "Voltou para mim. Sabia que a curiosidade ia vencer. Então, vai aceitar dessa vez?"
 
 func _start_dialogue(npc: EnemyAI) -> void:
 	if game_state != "PLAYING" or npc == null:
@@ -415,10 +415,10 @@ func _start_dialogue(npc: EnemyAI) -> void:
 	game_state = "DIALOGUE"
 	dialogue_npc = npc
 	dialogue_step = 0
-	if npc.enemy_type == "hellbull":
-		dialogue_lines = HELLBULL_LINES
-		dialogue_refused_text = HELLBULL_REFUSED
-		dialogue_again_text = HELLBULL_AGAIN
+	if npc.enemy_type == "moo0":
+		dialogue_lines = MOO0_LINES
+		dialogue_refused_text = MOO0_REFUSED
+		dialogue_again_text = MOO0_AGAIN
 	else:
 		dialogue_lines = MAL0_LINES
 		dialogue_refused_text = MAL0_REFUSED
@@ -458,7 +458,7 @@ func _on_dialogue_choice(choice: String) -> void:
 
 func _end_dialogue() -> void:
 	hud.hide_dialogue()
-	hud.set_objective("OBJETIVO: FALE COM A MAL0 OU COM A HELLBULL")
+	hud.set_objective("OBJETIVO: FALE COM A MAL0 OU COM A MOO0")
 	game_state = "PLAYING"
 	player.controls_enabled = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
@@ -500,18 +500,18 @@ func _start_capture_cutscene(enemy: EnemyAI, variant: int = 0) -> void:
 		enemy.eye_light.light_energy = 0.85
 
 	var yaw := player.cam_yaw
-	if enemy.enemy_type == "hellbull":
+	if enemy.enemy_type == "moo0":
 		# Her own grab scene at her spot: she picks the player up and holds
 		# him against her body (arm IK to his hips/thighs, procedural hips,
 		# spine, head and tail, synchronized bounce/thrust). Same origin and
 		# facing so his held poses register against her torso.
-		cutscene_center = hellbull_pos
+		cutscene_center = moo0_pos
 		yaw = PI * 0.5
-		enemy.global_position = cutscene_center + Vector3(-0.06, 0, 0)
+		enemy.global_position = cutscene_center
 		enemy.rotation = Vector3(0, PI * 0.5, 0)
 		if enemy.visual_root != null:
-			enemy.visual_root.scale = Vector3(0.84, 0.88, 0.86)
-		player.global_position = cutscene_center + Vector3(0.10, 0, 0)
+			enemy.visual_root.scale = Vector3.ONE
+		player.global_position = cutscene_center
 		player.rotation = Vector3(0, PI * 0.5, 0)
 		grab_hand_l.global_position = cutscene_center + Vector3(0.34, 1.24, -0.30)
 		grab_hand_r.global_position = cutscene_center + Vector3(0.34, 1.24, 0.30)
@@ -552,35 +552,35 @@ func _start_capture_cutscene(enemy: EnemyAI, variant: int = 0) -> void:
 					["Catch4", "CatchMalo4", 46.0, 0.05, 0.0, 2.35, 1.20, 0.12],
 					["Catch5", "CatchMalo5", 44.0, 0.12, 0.0, 2.25, 1.16, 0.12],
 				]
-		"hellbull":
+		"moo0":
 			# Her own scene, different from Mal0's: she grabs and lifts the
 			# player, holds him with arm IK on his hips/thighs, and drives the
 			# motion with her hips/spine/head/tail + synchronized bounce and
 			# thrust. His held poses are re-staged in a new order/combination
 			# so the contact registers against her body without clipping.
 			cutscene_stages = [
-				["IdleNear", "CatchMalo1", 54.0, 0.03, 3.6, 3.40, 1.62, 0.25],
-				["IdleNear", "CatchMalo3", 52.0, 0.02, 5.0, 3.00, 1.55, 0.35],
-				["Idle", "CatchMalo4", 52.0, 0.03, 5.0, 3.40, 1.65, 0.35],
-				["IdleNear", "CatchMaloMale4", 50.0, 0.02, 5.5, 2.90, 1.50, 0.35],
-				["IdleNear", "CatchMalo5", 48.0, 0.04, 0.0, 2.80, 1.45, 0.40],
+				["CatchMale1", "CatchMaloMale1", 54.0, 0.03, 3.6, 3.10, 1.50, 0.20],
+				["Catch3", "CatchMalo3", 52.0, 0.02, 5.0, 2.75, 1.42, 0.30],
+				["Catch4", "CatchMalo4", 52.0, 0.03, 5.0, 3.10, 1.52, 0.30],
+				["CatchMale4", "CatchMaloMale4", 50.0, 0.02, 5.5, 2.65, 1.38, 0.30],
+				["Catch5", "CatchMalo5", 48.0, 0.04, 0.0, 2.55, 1.34, 0.35],
 			]
 			# hand_l/hand_r: where her hands hold him (world offsets from her
 			# spot, x = in front of her). e_pose/p_pose: ProceduralPose params.
 			cutscene_choreo = [
-				{"e_off": Vector3(-0.06, 0, 0), "p_off": Vector3(0.10, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+				{"e_off": Vector3.ZERO, "p_off": Vector3.ZERO, "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
 					"hand_l": Vector3(0.34, 1.24, 0.30), "hand_r": Vector3(0.34, 1.24, -0.30),
 					"e_pose": [0.05, 0.14, 0.06, 0.14, 0.80, 1.0], "p_pose": [0.03, 0.04, 0.04, 0.08, 0.60, 1.0], "bob": 0.025, "thrust": 0.025, "spin": false},
-				{"e_off": Vector3(-0.06, 0, 0), "p_off": Vector3(0.10, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+				{"e_off": Vector3.ZERO, "p_off": Vector3.ZERO, "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
 					"hand_l": Vector3(0.44, 1.06, 0.34), "hand_r": Vector3(0.44, 1.06, -0.34),
 					"e_pose": [0.09, 0.10, 0.11, 0.16, 0.95, 1.10], "p_pose": [0.07, 0.06, 0.08, 0.10, 0.75, 1.10], "bob": 0.055, "thrust": 0.055, "spin": false},
-				{"e_off": Vector3(-0.06, 0, 0), "p_off": Vector3(0.10, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+				{"e_off": Vector3.ZERO, "p_off": Vector3.ZERO, "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
 					"hand_l": Vector3(0.36, 1.16, 0.32), "hand_r": Vector3(0.36, 1.16, -0.32),
 					"e_pose": [0.11, 0.08, 0.12, 0.12, 1.05, 1.25], "p_pose": [0.09, 0.05, 0.10, 0.09, 0.85, 1.25], "bob": 0.065, "thrust": 0.045, "spin": true},
-				{"e_off": Vector3(-0.04, 0, 0), "p_off": Vector3(0.12, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+				{"e_off": Vector3.ZERO, "p_off": Vector3.ZERO, "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
 					"hand_l": Vector3(0.38, 1.12, 0.32), "hand_r": Vector3(0.38, 1.12, -0.32),
 					"e_pose": [0.08, 0.18, 0.10, 0.20, 0.90, 0.95], "p_pose": [0.06, 0.08, 0.07, 0.12, 0.70, 0.95], "bob": 0.045, "thrust": 0.075, "spin": false},
-				{"e_off": Vector3(-0.04, 0, 0), "p_off": Vector3(0.12, 0, 0), "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
+				{"e_off": Vector3.ZERO, "p_off": Vector3.ZERO, "e_yaw": PI * 0.5, "p_yaw": PI * 0.5,
 					"hand_l": Vector3(0.36, 1.18, 0.30), "hand_r": Vector3(0.36, 1.18, -0.30),
 					"e_pose": [0.06, 0.14, 0.07, 0.18, 0.75, 0.70], "p_pose": [0.05, 0.06, 0.06, 0.12, 0.60, 0.70], "bob": 0.030, "thrust": 0.035, "spin": false},
 			]
@@ -629,8 +629,8 @@ func _play_cutscene_stage(idx: int) -> void:
 		cutscene_enemy.play_anim(e_anim, blend, true)
 	player.play_anim(p_anim, blend, true, 1.0)
 	var is_final := (cutscene_stages.size() > 1 and idx == cutscene_stages.size() - 1)
-	var is_hellbull := cutscene_enemy != null and cutscene_enemy.enemy_type == "hellbull"
-	if is_hellbull:
+	var is_moo0 := cutscene_enemy != null and cutscene_enemy.enemy_type == "moo0"
+	if is_moo0:
 		player.set_capture_effects(0.0, 0.05)
 		_apply_choreo_stage(idx)
 	elif idx <= 1:
@@ -642,8 +642,8 @@ func _play_cutscene_stage(idx: int) -> void:
 	else:
 		player.set_capture_effects(1.0, 1.0)
 
-	cutscene_particles.emitting = is_hellbull or not is_final
-	cutscene_splash_particles.emitting = (not is_hellbull and cutscene_stages.size() > 1 and idx >= 3)
+	cutscene_particles.emitting = is_moo0 or not is_final
+	cutscene_splash_particles.emitting = (not is_moo0 and cutscene_stages.size() > 1 and idx >= 3)
 	var scene_label: String = ("CENA COM A %s" % cutscene_enemy_name.to_upper()) if cutscene_consensual else ("CAPTURA (%s)" % cutscene_enemy_name)
 	hud.show_cutscene("%s — Estágio %d/%d | [Espaço] Próximo | [A/D] Câmera | [1-5] | [E] Sair" % [
 		scene_label, idx + 1, cutscene_stages.size()
@@ -654,7 +654,7 @@ func _play_cutscene_stage(idx: int) -> void:
 			_play_sfx("res://assets/sounds/danger_pulse.wav", -4.0)
 
 func _apply_choreo_stage(idx: int) -> void:
-	# Smooth root choreography for the HellBull scene: positions and facing
+	# Smooth root choreography for the Moo0 scene: positions and facing
 	# ease into each stage, procedural pose parameters ease on their own.
 	if idx >= cutscene_choreo.size() or cutscene_enemy == null:
 		return
@@ -703,7 +703,7 @@ func _advance_cutscene_stage() -> void:
 	is_transitioning = false
 
 func _get_cutscene_focus_point() -> Vector3:
-	if cutscene_enemy != null and cutscene_enemy.enemy_type == "hellbull":
+	if cutscene_enemy != null and cutscene_enemy.enemy_type == "moo0":
 		var mid := (cutscene_enemy.global_position + player.global_position) * 0.5
 		return mid + Vector3(0, 1.35, 0)
 	if cutscene_enemy != null:
@@ -730,8 +730,8 @@ func _finish_capture_cutscene() -> void:
 		cutscene_enemy.set_grab_ik_active(false)
 		if cutscene_enemy.visual_root != null:
 			cutscene_enemy.visual_root.position = Vector3.ZERO
-			if cutscene_enemy.enemy_type == "hellbull":
-				cutscene_enemy.visual_root.scale = Vector3(0.93, 0.99, 0.95)
+			if cutscene_enemy.enemy_type == "moo0":
+				cutscene_enemy.visual_root.scale = Vector3.ONE
 	player.reset_procedural_pose()
 	player.body_visual.position = Vector3.ZERO
 	await hud.fade_out(0.6, "A névoa guarda o resto para ela...")
@@ -857,8 +857,8 @@ func _process(delta: float) -> void:
 			cutscene_orbit += delta * 1.4
 
 		cutscene_pulse += delta * 4.5
-		# Synchronized bounce + thrust for the HellBull grab scene.
-		if cutscene_enemy != null and cutscene_enemy.enemy_type == "hellbull":
+		# Synchronized bounce + thrust for the Moo0 grab scene.
+		if cutscene_enemy != null and cutscene_enemy.enemy_type == "moo0":
 			var bob_y := absf(sin(cutscene_pulse * 0.85)) * choreo_bob
 			var thrust_off := sin(cutscene_pulse * 1.7) * choreo_thrust
 			if cutscene_enemy.visual_root != null:
@@ -926,7 +926,7 @@ func _process(delta: float) -> void:
 
 	# Both wait at their spots; neither chases. Talk to them with [E].
 	var danger := 0
-	for npc in [mal0, hellbull]:
+	for npc in [mal0, moo0]:
 		if npc == null:
 			continue
 		var npc_dist := ppos.distance_to(npc.global_position)

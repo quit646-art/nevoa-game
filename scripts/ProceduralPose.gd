@@ -2,10 +2,8 @@ class_name ProceduralPose
 extends SkeletonModifier3D
 # Procedural pose layer applied AFTER the AnimationPlayer pose, every frame.
 # Used for:
-#  - feminizing the HellBull model (bone scales, hiding male bones)
-#  - the new HellBull scene: smooth sway/lean/hip/head/tail motion composed
-#    on top of her own Idle/IdleNear/Surprised animations, instead of
-#    reusing Mal0's paired Catch animations (different rig, would clip).
+#  - Moo0's scene: smooth sway/lean/hip/head/tail motion composed
+#    on top of the paired animations, plus manual arm IK.
 # All parameters ease toward their targets, so stage changes never pop.
 
 var skel: Skeleton3D
@@ -75,23 +73,6 @@ func _set_scale(bone_name: String, s: Vector3) -> void:
 		return
 	skel.set_bone_pose_scale(bone_idx[bone_name], s)
 
-func _apply_feminine_shape() -> void:
-	# Futa female silhouette from the existing model. Note: the male body
-	# mesh has NO vertices weighted to the Boob bones, so scaling them does
-	# nothing -- the visible breasts are meshes attached in EnemyAI.
-	# Here we shape what the mesh actually responds to: slimmer waist/belly,
-	# fuller hips/butt, slimmer arms, and keep (slightly enlarge) her penis.
-	_set_scale("Belly", Vector3(0.86, 1.0, 0.86))
-	_set_scale("Spine1", Vector3(0.94, 1.0, 0.94))
-	_set_scale("Spine2", Vector3(1.04, 1.0, 1.06))
-	_set_scale("Buttock_L", Vector3(1.20, 1.12, 1.20))
-	_set_scale("Buttock_R", Vector3(1.20, 1.12, 1.20))
-	_set_scale("Pelvis", Vector3(1.12, 1.0, 1.08))
-	_set_scale("Humerus_L", Vector3(0.86, 1.0, 0.86))
-	_set_scale("Humerus_R", Vector3(0.86, 1.0, 0.86))
-	_set_scale("Pen1", Vector3(1.22, 1.18, 1.22))
-	_set_scale("Balls", Vector3.ONE)
-
 func _process_modification() -> void:
 	if skel == null:
 		return
@@ -105,9 +86,6 @@ func _process_modification() -> void:
 	tail_sway = lerpf(tail_sway, t_tail_sway, k)
 	speed = lerpf(speed, t_speed, k)
 	time += dt * speed
-
-	if feminize:
-		_apply_feminine_shape()
 
 	var s := sin(time * 2.1 + phase)
 	var c := cos(time * 2.1 + phase)
