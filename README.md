@@ -28,9 +28,12 @@ Cada uma tem seu anel brilhante no chão, seu diálogo e sua cena.
 
 ## Abrir o jogo rápido
 
-Use o `Jogar.bat`. Na **primeira vez em cada pasta** ele importa o
-projeto (o zip do GitHub não traz a pasta `.godot`), e isso demora um
-pouco no console. Nas próximas vezes, **na mesma pasta**, abre direto.
+Use o `Jogar.bat`. Ele procura o Godot 4.3 no PC e, se não encontrar,
+**baixa sozinho a versão portable oficial** para dentro do projeto, na
+pasta `Godot4`, sem precisar instalar nada. Na **primeira vez em cada
+pasta** ele também importa o projeto (o zip do GitHub não traz a pasta
+`.godot`), e isso demora um pouco no console. Nas próximas vezes, **na
+mesma pasta**, abre direto, porque o Godot portable já fica lá dentro.
 Por isso, não baixe o zip de novo a cada atualização: mantenha a mesma
 pasta e atualize só os arquivos (ou use o GitHub Desktop com Pull),
 para a pasta `.godot` continuar lá e a abertura ser rápida.

@@ -18,9 +18,20 @@ call :search_shallow "%USERPROFILE%\Desktop"
 call :search_shallow "%USERPROFILE%\Documents"
 call :search_shallow "%USERPROFILE%\Downloads"
 
+rem Se nao achou em nenhum lugar, baixa a versao portable oficial do
+rem Godot 4.3 para dentro do proprio projeto (pasta Godot4). So na
+rem primeira vez; depois ele ja fica aqui e abre direto.
+if not defined GODOT (
+    echo Godot nao encontrado neste PC.
+    echo Baixando o Godot 4.3 portable oficial para dentro do projeto...
+    echo Isso acontece so na primeira vez e pode demorar um pouco.
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -Uri 'https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_win64.exe.zip' -OutFile '%~dp0Godot4.zip'; Expand-Archive -LiteralPath '%~dp0Godot4.zip' -DestinationPath '%~dp0Godot4' -Force; Remove-Item -LiteralPath '%~dp0Godot4.zip' -Force } catch { exit 1 }"
+    if exist "%~dp0Godot4\Godot_v4.3-stable_win64.exe" set "GODOT=%~dp0Godot4\Godot_v4.3-stable_win64.exe"
+)
+
 if not defined GODOT (
     echo.
-    echo Nao encontrei o Godot 4.3 nos locais comuns.
+    echo Nao consegui baixar o Godot 4.3 portable. Verifique sua internet.
     echo.
     echo Opcao 1: coloque a pasta do projeto ao lado da pasta Godot4,
     echo          ou seja, as duas dentro da mesma pasta, e tente de novo.
