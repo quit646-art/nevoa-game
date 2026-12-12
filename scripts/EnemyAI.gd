@@ -123,16 +123,10 @@ func _play_locomotion_anim(mode: String) -> void:
 				play_anim("Close", 0.2)
 
 func set_moo0_style() -> void:
-	# Moo0 is built on the Mal0 model itself (same art style, same rig,
-	# integrated breasts and futa anatomy, no clothes). She keeps the
-	# original body texture with a warm tint and golden eyes; her cow
-	# identity comes from real curved horns placed on her head and the
-	# golden bell collar. No procedural skin texture, no floating parts.
+	# Moo0.glb already includes the Holstein coat, cow muzzle/ears/tail,
+	# curved horns, golden collar+bell and golden eyes baked into the mesh.
 	if pose_modifier != null:
 		pose_modifier.phase = 1.3
-	_apply_moo0_tint()
-	_build_horns()
-	_build_bell()
 
 func _apply_moo0_tint() -> void:
 	if main_model == null:

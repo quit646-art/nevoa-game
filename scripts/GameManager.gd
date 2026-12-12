@@ -52,7 +52,7 @@ var sfx_heartbeat: AudioStreamPlayer
 var heartbeat_timer := 0.0
 var god_mode := false
 var bright_mode := false
-var current_time_preset := "clear_night"
+var current_time_preset := "morning"
 var elapsed_time := 0.0
 var menu_orbit_angle := 0.0
 var guide_beam: MeshInstance3D
@@ -71,7 +71,7 @@ func _ready() -> void:
 	_build_menu_camera()
 	_build_audio()
 	_build_hud()
-	apply_time_preset("clear_night")
+	apply_time_preset("morning")
 	# Arrive through the fog: start covered, then reveal the menu.
 	hud.cover_screen()
 	hud.fade_in(0.9)
@@ -219,7 +219,7 @@ func _build_enemies() -> void:
 	add_child(moo0)
 	moo0.setup(
 		"Moo0", "moo0",
-		["res://assets/characters/MalO.glb"],
+		["res://assets/characters/Moo0.glb"],
 		2.35,
 		[moo0_pos],
 		0.0, 0.0, 0.0, false, Color(1.0, 0.72, 0.25)
@@ -751,18 +751,22 @@ func apply_time_preset(preset: String) -> void:
 	var bonus_amb := 0.85 if bright_mode else 0.0
 	var bonus_exp := 0.45 if bright_mode else 0.0
 
+	if forest_map != null:
+		forest_map.set_daylight(preset == "morning" or preset == "afternoon")
 	match preset:
 		"morning":
-			sky_mat.sky_top_color = Color(0.24, 0.48, 0.82)
-			sky_mat.sky_horizon_color = Color(0.68, 0.80, 0.92)
-			sun_light.rotation_degrees = Vector3(-52, 25, 0)
-			sun_light.light_color = Color(1.0, 0.96, 0.86)
-			sun_light.light_energy = 1.65
-			env.ambient_light_color = Color(0.60, 0.68, 0.78)
-			env.ambient_light_energy = 1.05 + bonus_amb
-			env.fog_light_color = Color(0.62, 0.72, 0.82)
-			env.fog_density = 0.004 if bright_mode else 0.007
-			env.tonemap_exposure = 1.1 + bonus_exp
+			sky_mat.sky_top_color = Color(0.22, 0.54, 0.90)
+			sky_mat.sky_horizon_color = Color(0.68, 0.84, 0.96)
+			sun_light.rotation_degrees = Vector3(-48, 28, 0)
+			sun_light.light_color = Color(1.0, 0.96, 0.88)
+			sun_light.light_energy = 1.45
+			env.ambient_light_color = Color(0.54, 0.64, 0.76)
+			env.ambient_light_energy = 0.78 + bonus_amb
+			env.fog_light_color = Color(0.72, 0.82, 0.90)
+			env.fog_density = 0.003 if bright_mode else 0.0055
+			env.tonemap_exposure = 1.04 + bonus_exp
+			env.glow_intensity = 0.35
+			env.glow_bloom = 0.14
 		"afternoon":
 			sky_mat.sky_top_color = Color(0.28, 0.22, 0.36)
 			sky_mat.sky_horizon_color = Color(0.82, 0.48, 0.28)

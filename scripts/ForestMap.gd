@@ -15,6 +15,7 @@ var spot_mat: StandardMaterial3D
 var hell_ring: MeshInstance3D
 var hell_mat: StandardMaterial3D
 var leaves: CPUParticles3D
+var night_sky_nodes: Array[Node3D] = []
 var follow_target: Node3D
 var t := 0.0
 var _noise_seed := 0
@@ -412,6 +413,7 @@ func _build_sky_props() -> void:
 	moon.material_override = m_mat
 	moon.position = Vector3(-42, 36, -62)
 	add_child(moon)
+	night_sky_nodes.append(moon)
 
 	var halo := MeshInstance3D.new()
 	var qm := QuadMesh.new()
@@ -428,6 +430,7 @@ func _build_sky_props() -> void:
 	qm.material = h_mat
 	halo.position = moon.position
 	add_child(halo)
+	night_sky_nodes.append(halo)
 
 	var stars := CPUParticles3D.new()
 	stars.amount = 240
@@ -459,6 +462,12 @@ func _build_sky_props() -> void:
 	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
 	stars.color_ramp = g
 	add_child(stars)
+	night_sky_nodes.append(stars)
+
+func set_daylight(is_day: bool) -> void:
+	for n in night_sky_nodes:
+		if is_instance_valid(n):
+			n.visible = not is_day
 
 func _soft_dot_texture() -> ImageTexture:
 	var sz := 32
